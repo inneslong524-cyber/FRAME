@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import { ArrowRight, ArrowUpRight, Check, Mic2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { AlbumPuzzle } from "@/data/puzzles";
-import { rankFor } from "@/lib/game";
+import { formatTime, rankFor } from "@/lib/game";
 import { spring } from "@/lib/motion";
 import type { RoundRecord } from "@/lib/storage";
 
@@ -41,7 +41,12 @@ export function RoundReveal({
     return () => clearTimeout(t);
   }, [held, onNext]);
 
-  const status = !won ? "Missed" : `${artistOnly ? "Artist named" : "Solved"} on Zoom ${(round.solvedStage ?? 0) + 1}`;
+  const time = round.timeMs !== undefined ? ` · ${formatTime(round.timeMs)}` : "";
+  const status = round.timedOut
+    ? "Time's up"
+    : !won
+      ? `Missed${time}`
+      : `${artistOnly ? "Artist named" : "Solved"} on Zoom ${(round.solvedStage ?? 0) + 1}${time}`;
   const Icon = !won ? X : artistOnly ? Mic2 : Check;
   const tone = !won ? "bg-rose-500/15 text-rose-400" : artistOnly ? "bg-sky-400/15 text-sky-300" : "bg-emerald-500/15 text-emerald-400";
 

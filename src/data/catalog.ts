@@ -1,10 +1,10 @@
 /**
- * Autocomplete catalog — 364 iconic albums across Pop, Rock, Hip-Hop, Indie, R&B,
+ * Autocomplete catalog — 367 iconic albums across Pop, Rock, Hip-Hop, Indie, R&B,
  * Electronic and Classics. Add rows freely. Every puzzle in puzzles.ts must appear here
  * (a dev-mode console warning tells you if one is missing).
  *
- * Artists are derived from this list too, so typing an artist name suggests the artist
- * as well as their albums.
+ * Autocomplete searches album titles only (artist names never match), so players have to
+ * know the album itself.
  */
 
 export interface CatalogEntry {
@@ -195,6 +195,9 @@ export const catalog: CatalogEntry[] = [
   { album: "Watch the Throne", artist: "Jay-Z & Kanye West", year: 2011 },
   { album: "Tha Carter III", artist: "Lil Wayne", year: 2008 },
   { album: "Madvillainy", artist: "Madvillain", year: 2004 },
+  { album: "Donuts", artist: "J Dilla", year: 2006 },
+  { album: "Endtroducing.....", artist: "DJ Shadow", year: 1996 },
+  { album: "In the Aeroplane Over the Sea", artist: "Neutral Milk Hotel", year: 1998 },
   { album: "Is This It", artist: "The Strokes", year: 2001 },
   { album: "Room on Fire", artist: "The Strokes", year: 2003 },
   { album: "Elephant", artist: "The White Stripes", year: 2003 },

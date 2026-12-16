@@ -1,11 +1,11 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Award, Share2 } from "lucide-react";
+import { Award, Share2, Timer } from "lucide-react";
 import type { AlbumPuzzle } from "@/data/puzzles";
-import { badgeForTotal, MAX_TOTAL, TOTAL_BUCKETS, toneFor } from "@/lib/game";
+import { badgeForTotal, formatTime, MAX_TOTAL, TIER_NAMES, TOTAL_BUCKETS, toneFor } from "@/lib/game";
 import { spring } from "@/lib/motion";
-import type { RoundRecord } from "@/lib/storage";
+import { totalTime, type RoundRecord } from "@/lib/storage";
 import { AnimatedNumber } from "./AnimatedNumber";
 import { Countdown } from "./Countdown";
 import { TONE_BG } from "./RoundStepper";
@@ -41,10 +41,17 @@ export function Summary({ set, rounds, total, buckets, beat, onShare }: Props) {
           <AnimatedNumber value={total} className="text-[56px] font-semibold leading-none tracking-[-0.05em] tabular-nums" />
           <span className="text-lg text-white/35">/ {MAX_TOTAL.toLocaleString("en-US")}</span>
         </div>
-        <div className="mt-3 inline-flex items-center gap-2 rounded-full px-3 py-1.5" style={{ background: `${accent}1f`, color: accent }}>
-          <Award className="size-4" />
-          <span className="text-[13px] font-semibold">{badge.title}</span>
-          <span className="text-[13px] opacity-70">· {badge.subtitle}</span>
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+          <div className="inline-flex items-center gap-2 rounded-full px-3 py-1.5" style={{ background: `${accent}1f`, color: accent }}>
+            <Award className="size-4" />
+            <span className="text-[13px] font-semibold">{badge.title}</span>
+            <span className="text-[13px] opacity-70">· {badge.subtitle}</span>
+          </div>
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.07] px-3 py-1.5 text-[13px] text-white/80 ring-1 ring-white/10">
+            <Timer className="size-4 text-white/50" />
+            <span className="text-white/50">Total time</span>
+            <span className="font-semibold tabular-nums">{formatTime(totalTime(rounds))}</span>
+          </div>
         </div>
       </motion.div>
 
@@ -57,13 +64,13 @@ export function Summary({ set, rounds, total, buckets, beat, onShare }: Props) {
               <div className="min-w-0 flex-1">
                 <div className="truncate text-[14px] font-medium">{p.album}</div>
                 <div className="truncate text-[12px] text-white/45">
-                  {p.artist} · {p.year}
+                  {p.artist} · {p.year} · <span className="text-white/30">{TIER_NAMES[p.difficulty - 1]}</span>
                 </div>
               </div>
               <span className={`size-2 shrink-0 rounded-full ${TONE_BG[toneFor(r)]}`} />
               <div className="w-16 text-right">
                 <div className="text-[14px] font-semibold tabular-nums">{r.score.toLocaleString("en-US")}</div>
-                <div className="text-[10px] text-white/40">{r.solvedStage === null ? "Missed" : `Zoom ${r.solvedStage + 1}${r.matchedBy === "artist" ? " · artist" : ""}`}</div>
+                <div className="text-[10px] text-white/40">{r.timedOut ? "Time's up" : r.solvedStage === null ? "Missed" : `Zoom ${r.solvedStage + 1}${r.timeMs !== undefined ? ` · ${formatTime(r.timeMs)}` : ""}`}</div>
               </div>
             </motion.li>
           );

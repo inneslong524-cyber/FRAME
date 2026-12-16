@@ -1,16 +1,16 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { BarChart3, CircleHelp, Flame, Volume2, VolumeX } from "lucide-react";
+import { BarChart3, CircleHelp, Flame, Play, Timer, Volume2, VolumeX } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { AlbumPuzzle } from "@/data/puzzles";
 import { useToday } from "@/hooks/useClock";
 import { useArtwork } from "@/hooks/useArtwork";
 import { useDominantColor } from "@/hooks/useDominantColor";
+import { useTicker } from "@/hooks/useTicker";
 import { checkGuess, compact } from "@/lib/fuzzy";
 import {
   albumAnswers,
-  artistAnswers,
   crowdTotals,
   MAX_STAGES,
   otherNamesFor,
@@ -19,13 +19,15 @@ import {
   puzzleNumber,
   puzzlesForDate,
   REVEAL_SCALE,
+  ROUND_MS,
+  ROUND_SECONDS,
   ROUNDS,
   shareText,
   STAGES,
   type Mark,
 } from "@/lib/game";
 import { spring } from "@/lib/motion";
-import { computeStats, load, save, type DayRecord, type GuessEntry, type RoundRecord, type SaveData, type Stats } from "@/lib/storage";
+import { computeStats, load, save, totalTime, type DayRecord, type GuessEntry, type RoundRecord, type SaveData, type Stats } from "@/lib/storage";
 import { AmbientGlow } from "./AmbientGlow";
 import { ApertureMeter } from "./ApertureMeter";
 import { CluePanel } from "./CluePanel";
@@ -180,6 +182,38 @@ function Run({ date, record, stats, onUpdate }: { date: string; record?: DayReco
   const art = useArtwork(puzzle);
   const glow = useDominantColor(puzzle, art.sources[0]);
 
+  // ── 30-second round clock ────────────────────────────────────────────
+  // Wall-clock based (startedAt is saved), so reloading doesn't buy extra time. The clock
+  // is stopped during the reveal and only starts once the next cover has loaded.
+  const startedAt = round.startedAt;
+  const clockRunning = !roundOver && !showSummary && startedAt !== undefined;
+  const now = useTicker(clockRunning);
+  const elapsed = clockRunning ? Math.min(ROUND_MS, Math.max(0, (now ?? startedAt) - startedAt)) : 0;
+  const remaining = clockRunning ? ROUND_MS - elapsed : startedAt === undefined ? ROUND_MS : 0;
+  // Round 1 waits for a Start tap, so the clock never runs while someone reads the rules.
+  const needsStart = !roundOver && !showSummary && startedAt === undefined && day.active === 0 && round.guesses.length === 0;
+
+  const startClock = useCallback(() => {
+    const r = day.rounds[day.active];
+    if (r.status !== "playing" || r.startedAt !== undefined) return;
+    onUpdate(date, { ...day, rounds: day.rounds.map((x, i) => (i === day.active ? { ...x, startedAt: Date.now() } : x)) });
+  }, [day, date, onUpdate]);
+
+  useEffect(() => {
+    if (roundOver || showSummary || startedAt !== undefined || needsStart) return;
+    // short grace period after the cover appears; don't wait forever on a slow artwork lookup
+    const t = setTimeout(startClock, art.pending ? 2500 : 700);
+    return () => clearTimeout(t);
+  }, [roundOver, showSummary, startedAt, needsStart, art.pending, startClock]);
+
+  const lastTick = useRef<number | null>(null);
+  const secsLeft = Math.ceil(remaining / 1000);
+  useEffect(() => {
+    if (!clockRunning || now === null) return;
+    if (secsLeft >= 1 && secsLeft <= 5 && lastTick.current !== secsLeft) sound.timerTick();
+    lastTick.current = secsLeft;
+  }, [clockRunning, now, secsLeft]);
+
   const crowd = useMemo(() => (showSummary ? crowdTotals(date, set) : null), [showSummary, date, set]);
   const beat = crowd ? percentileBeat(crowd.sample, day.total) : 0;
 
@@ -195,17 +229,7 @@ function Run({ date, record, stats, onUpdate }: { date: string; record?: DayReco
     [],
   );
 
-  const commitRound = (mark: Mark, entry: GuessEntry, matchedBy?: "album" | "artist") => {
-    const marks = [...round.marks, mark];
-    const guesses = [...round.guesses, entry];
-    let next: RoundRecord = { ...round, marks, guesses };
-    if (mark === "hit") {
-      const s = round.marks.length;
-      const by = matchedBy ?? "album";
-      next = { ...next, status: "won", score: pointsFor(s, by), solvedStage: s, matchedBy: by };
-    } else if (marks.length >= MAX_STAGES) {
-      next = { ...next, status: "lost", score: 0, solvedStage: null };
-    }
+  const finishRound = (next: RoundRecord) => {
     const rounds = day.rounds.map((r, i) => (i === day.active ? next : r));
     const total = rounds.reduce((a, r) => a + r.score, 0);
     const finished = next.status !== "playing" && day.active === ROUNDS - 1;
@@ -213,13 +237,52 @@ function Run({ date, record, stats, onUpdate }: { date: string; record?: DayReco
     onUpdate(date, { ...day, rounds, total, status: finished ? "done" : "playing" });
   };
 
+  const clockTime = () => {
+    const t = Date.now();
+    const start = round.startedAt ?? t; // a guess before tapping Start counts from now
+    return { startedAt: start, timeMs: Math.min(ROUND_MS, t - start) };
+  };
+
+  const commitRound = (mark: Mark, entry: GuessEntry) => {
+    const marks = [...round.marks, mark];
+    const guesses = [...round.guesses, entry];
+    const clock = clockTime();
+    let next: RoundRecord = { ...round, marks, guesses, startedAt: clock.startedAt };
+    if (mark === "hit") {
+      const s = round.marks.length;
+      next = { ...next, status: "won", score: pointsFor(s), solvedStage: s, matchedBy: "album", timeMs: clock.timeMs };
+    } else if (marks.length >= MAX_STAGES) {
+      next = { ...next, status: "lost", score: 0, solvedStage: null, timeMs: clock.timeMs };
+    }
+    finishRound(next);
+  };
+
+  // Out of time: the round ends with 0 points and the full cover is revealed.
+  const timeUp = remaining <= 0 && clockRunning;
+  useEffect(() => {
+    if (!timeUp) return;
+    sound.wrong();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the clock is an external timer; hitting zero ends the round
+    finishRound({
+      ...round,
+      guesses: [...round.guesses, { text: "", result: "timeout" }],
+      status: "lost",
+      score: 0,
+      solvedStage: null,
+      timeMs: ROUND_MS,
+      timedOut: true,
+    });
+    showToast("Time's up!", "close");
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fire once when the clock hits zero
+  }, [timeUp]);
+
+
   const onGuess = (title: string, typed: string) => {
     if (roundOver) return;
     const albums = albumAnswers(puzzle);
-    const artists = artistAnswers(puzzle);
     const others = otherNamesFor(puzzle);
-    const res = checkGuess(title, albums, artists, others);
-    if (!res.match) {
+    const res = checkGuess(title, albums, others);
+    if (!res.correct) {
       setShakeKey((k) => k + 1);
       sound.wrong();
       if (round.marks.length < MAX_STAGES - 1) setTimeout(() => sound.shutter(), 140);
@@ -227,25 +290,16 @@ function Run({ date, record, stats, onUpdate }: { date: string; record?: DayReco
       return;
     }
     // If they picked the autocorrected suggestion for a misspelling, still tell them it was forgiven.
-    if (!res.fuzzy && typed && typed !== title && !compact(title).startsWith(compact(typed)) && checkGuess(typed, albums, artists, others).fuzzy) {
+    if (!res.fuzzy && typed && typed !== title && !compact(title).startsWith(compact(typed)) && checkGuess(typed, albums, others).fuzzy) {
       res.fuzzy = true;
     }
-    const name = res.match === "album" ? puzzle.album : puzzle.artist;
     const stageNow = round.marks.length;
-    const pts = pointsFor(stageNow, res.match);
+    const pts = pointsFor(stageNow);
     sound.win(stageNow);
     hapticWin();
     setCelebration({ key: Date.now(), stage: stageNow, points: pts, round: day.active });
-    if (res.match === "artist") {
-      showToast(`${res.fuzzy ? "Close enough! " : ""}Right artist: ${puzzle.artist} · +${pts} (75%)`, "close");
-    } else if (res.fuzzy) {
-      showToast(`Close enough! Matched: ${puzzle.album}`, "close");
-    }
-    commitRound(
-      "hit",
-      { text: res.fuzzy && typed ? typed : title, result: res.match === "album" ? "hit" : "artist", matched: res.fuzzy ? name : undefined },
-      res.match,
-    );
+    if (res.fuzzy) showToast(`Spelling corrected → ${puzzle.album}`, "close");
+    commitRound("hit", { text: res.fuzzy && typed ? typed : title, result: "hit", matched: res.fuzzy ? puzzle.album : undefined });
   };
 
   const onNext = useCallback(() => {
@@ -259,7 +313,7 @@ function Run({ date, record, stats, onUpdate }: { date: string; record?: DayReco
   }, [day, date, onUpdate, set]);
 
   const onShare = async () => {
-    const text = shareText({ dateKey: date, rounds: day.rounds, total: day.total, beat });
+    const text = shareText({ dateKey: date, rounds: day.rounds, total: day.total, beat, timeMs: totalTime(day.rounds) });
     try {
       await navigator.clipboard.writeText(text);
     } catch {
@@ -313,21 +367,57 @@ function Run({ date, record, stats, onUpdate }: { date: string; record?: DayReco
             </motion.div>
           ) : (
             <motion.div key={`round-${day.active}`} className="flex flex-1 flex-col gap-4" exit={{ opacity: 0, scale: 0.97, filter: "blur(10px)" }} transition={spring}>
-              <ApertureMeter stage={stage} marks={round.marks} finished={roundOver} score={round.score} />
-              <motion.div
-                initial={{ opacity: 0, scale: 1.04, filter: "blur(12px)" }}
-                animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
-                transition={spring}
-              >
-                <Lens
-                  puzzle={puzzle}
-                  art={art}
-                  scale={scale}
-                  revealed={roundOver}
-                  won={round.status === "won"}
-                  celebration={celebration?.round === day.active ? celebration : null}
-                />
-              </motion.div>
+              <ApertureMeter
+                stage={stage}
+                marks={round.marks}
+                finished={roundOver}
+                score={round.score}
+                clock={{ remaining, running: clockRunning, timeMs: round.timeMs, timedOut: round.timedOut }}
+              />
+              <div className="relative">
+                <motion.div
+                  initial={{ opacity: 0, scale: 1.04, filter: "blur(12px)" }}
+                  animate={{ opacity: 1, scale: 1, filter: needsStart ? "blur(26px)" : "blur(0px)" }}
+                  transition={spring}
+                >
+                  <Lens
+                    puzzle={puzzle}
+                    art={art}
+                    scale={scale}
+                    revealed={roundOver}
+                    won={round.status === "won"}
+                    celebration={celebration?.round === day.active ? celebration : null}
+                  />
+                </motion.div>
+                <AnimatePresence>
+                  {needsStart && (
+                    <motion.div
+                      key="start"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0, scale: 0.94 }}
+                      transition={spring}
+                      className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 text-center"
+                    >
+                      <motion.button
+                        whileTap={{ scale: 0.94 }}
+                        whileHover={{ scale: 1.04 }}
+                        transition={spring}
+                        onClick={startClock}
+                        autoFocus
+                        className="flex h-14 items-center gap-2 rounded-full bg-white px-8 text-[15px] font-semibold text-black shadow-[0_12px_40px_-10px_rgba(255,255,255,0.5)]"
+                      >
+                        <Play className="size-4 fill-black" />
+                        Start
+                      </motion.button>
+                      <p className="flex items-center gap-1.5 text-[13px] font-medium text-white/80 [text-shadow:0_1px_8px_rgba(0,0,0,0.6)]">
+                        <Timer className="size-3.5" />
+                        {ROUND_SECONDS} seconds per cover · 5 rounds, easy to hard
+                      </p>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
 
               <AnimatePresence mode="popLayout" initial={false}>
                 {roundOver ? (

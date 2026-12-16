@@ -30,7 +30,13 @@
  *    keep it AWAY from the title / artist lettering. Open the cover, hover the
  *    spot, and estimate: left edge = 0, right edge = 100.
  *
- * 4. Make sure the album is in src/data/catalog.ts so autocomplete offers it.
+ * 4. difficulty — which round it plays in (keep at least 2 albums per tier so the
+ *    game never repeats yesterday's pick):
+ *      1 Mainstream classic · 2 Well-known hit · 3 Solid fan favourite
+ *      4 Deep cut / genre staple · 5 Niche / cult classic (the final boss round)
+ *
+ * 5. Make sure the album is in src/data/catalog.ts so autocomplete offers it.
+ *    Players must guess the ALBUM TITLE; add spelling variants to `albumAliases`.
  *
  * Covers are copyrighted by their labels/artists. Check the iTunes Search API
  * terms (or the image licence) before a public launch; the reveal card links
@@ -45,13 +51,18 @@ export interface AlbumPuzzle {
   genre: string; // Stage 2 clue is "<decade> <genre>", e.g. "2010s Hip-Hop"
   label: string; // Stage 3 clue (with the exact year)
   hitTrack: string; // Stage 4 clue
+  /**
+   * Which round the album can appear in. 1 = Round 1 (mainstream classic) … 5 = Round 5
+   * (niche / cult classic). Each day draws one album from each tier, in order.
+   */
+  difficulty: 1 | 2 | 3 | 4 | 5;
   imageUrl: string;
   focalX: number;
   focalY: number;
   /** Optional extras */
   albumAliases?: string[];
+  /** Not used for scoring (guesses must name the album); kept for reference. */
   artistAliases?: string[];
-  difficulty?: 1 | 2 | 3 | 4 | 5; // shapes the simulated crowd curve (default 3)
   tint?: string; // fallback glow + placeholder colour
   date?: string; // "YYYY-MM-DD" (UTC) to force into that day's set
 }
@@ -101,8 +112,7 @@ export const puzzles: AlbumPuzzle[] = [
     imageUrl: itunes("Rumours Fleetwood Mac"),
     focalX: 52, // flowing chiffon sleeve
     focalY: 48,
-    difficulty: 2,
-    albumAliases: ["Rumors"],
+    difficulty: 1,
     tint: "#b7a58a",
   },
   {
@@ -116,7 +126,7 @@ export const puzzles: AlbumPuzzle[] = [
     imageUrl: itunes("Nevermind Nirvana"),
     focalX: 72, // the dollar bill on the fish-hook
     focalY: 50,
-    difficulty: 2,
+    difficulty: 1,
     tint: "#1f7fbf",
   },
   {
@@ -130,7 +140,7 @@ export const puzzles: AlbumPuzzle[] = [
     imageUrl: itunes("Thriller Michael Jackson"),
     focalX: 52, // white suit lapel and shirt collar
     focalY: 62,
-    difficulty: 2,
+    difficulty: 1,
     artistAliases: ["MJ"],
     tint: "#d9d2c5",
   },
@@ -159,7 +169,7 @@ export const puzzles: AlbumPuzzle[] = [
     imageUrl: itunes("The Velvet Underground & Nico"),
     focalX: 58, // speckled banana skin
     focalY: 48,
-    difficulty: 3,
+    difficulty: 4,
     albumAliases: ["The Velvet Underground and Nico", "Velvet Underground & Nico"],
     artistAliases: ["Velvet Underground"],
     tint: "#e8c94a",
@@ -249,7 +259,7 @@ export const puzzles: AlbumPuzzle[] = [
     imageUrl: itunes("AM Arctic Monkeys"),
     focalX: 30, // edge of the white sound-wave lines
     focalY: 50,
-    difficulty: 3,
+    difficulty: 2,
     tint: "#5a5a5a",
   },
   {
@@ -323,7 +333,7 @@ export const puzzles: AlbumPuzzle[] = [
     imageUrl: itunes("Igor Tyler, The Creator"),
     focalX: 50, // blond bowl-cut against pink
     focalY: 28,
-    difficulty: 3,
+    difficulty: 4,
     artistAliases: ["Tyler"],
     tint: "#e7a1b0",
   },
@@ -355,5 +365,166 @@ export const puzzles: AlbumPuzzle[] = [
     difficulty: 2,
     artistAliases: ["Charli"],
     tint: "#8ace00",
+  },
+  // ── Tier 1 · mainstream classic ─────────────────────────────────────
+  {
+    id: "graduation",
+    album: "Graduation",
+    artist: "Kanye West",
+    year: 2007,
+    genre: "Hip-Hop",
+    label: "Roc-A-Fella / Def Jam",
+    hitTrack: "Features 'Stronger' and 'Good Life'",
+    imageUrl: itunes("Graduation Kanye West"),
+    focalX: 30, // candy-coloured cartoon cityscape
+    focalY: 42,
+    difficulty: 1,
+    tint: "#c45fb5",
+  },
+  // ── Tier 4 · deep cut / genre staple ────────────────────────────────
+  {
+    id: "illmatic",
+    album: "Illmatic",
+    artist: "Nas",
+    year: 1994,
+    genre: "Hip-Hop",
+    label: "Columbia",
+    hitTrack: "Features 'N.Y. State of Mind' and 'The World Is Yours'",
+    imageUrl: itunes("Illmatic Nas"),
+    focalX: 50, // Queensbridge street behind the childhood photo
+    focalY: 78,
+    difficulty: 4,
+    tint: "#7a6a55",
+  },
+  {
+    id: "miseducation",
+    album: "The Miseducation of Lauryn Hill",
+    artist: "Lauryn Hill",
+    year: 1998,
+    genre: "Neo Soul",
+    label: "Ruffhouse / Columbia",
+    hitTrack: "Features 'Doo Wop (That Thing)' and 'Ex-Factor'",
+    imageUrl: itunes("The Miseducation of Lauryn Hill"),
+    focalX: 28, // carved school-desk wood grain
+    focalY: 72,
+    difficulty: 4,
+    albumAliases: ["Miseducation"],
+    tint: "#8a6a45",
+  },
+  {
+    id: "in-rainbows",
+    album: "In Rainbows",
+    artist: "Radiohead",
+    year: 2007,
+    genre: "Alternative Rock",
+    label: "XL Recordings (self-released online)",
+    hitTrack: "Features 'Reckoner' and 'Nude'",
+    imageUrl: itunes("In Rainbows Radiohead"),
+    focalX: 70, // dripping paint colours on black
+    focalY: 70,
+    difficulty: 4,
+    tint: "#d6582b",
+  },
+  {
+    id: "funeral",
+    album: "Funeral",
+    artist: "Arcade Fire",
+    year: 2004,
+    genre: "Indie Rock",
+    label: "Merge",
+    hitTrack: "Features 'Wake Up' and 'Rebellion (Lies)'",
+    imageUrl: itunes("Funeral Arcade Fire"),
+    focalX: 50, // ornate illustrated border
+    focalY: 82,
+    difficulty: 4,
+    tint: "#6e2a2a",
+  },
+  // ── Tier 5 · niche / cult classic ───────────────────────────────────
+  {
+    id: "madvillainy",
+    album: "Madvillainy",
+    artist: "Madvillain",
+    year: 2004,
+    genre: "Hip-Hop",
+    label: "Stones Throw",
+    hitTrack: "Features 'Accordion' and 'All Caps'",
+    imageUrl: itunes("Madvillainy Madvillain"),
+    focalX: 55, // the metal mask in black and white
+    focalY: 45,
+    difficulty: 5,
+    artistAliases: ["MF DOOM & Madlib"],
+    tint: "#e07b2c",
+  },
+  {
+    id: "loveless",
+    album: "Loveless",
+    artist: "My Bloody Valentine",
+    year: 1991,
+    genre: "Shoegaze",
+    label: "Creation",
+    hitTrack: "Features 'Only Shallow' and 'Soon'",
+    imageUrl: itunes("Loveless My Bloody Valentine"),
+    focalX: 45, // pink smear of a blurred guitar
+    focalY: 55,
+    difficulty: 5,
+    tint: "#d6337a",
+  },
+  {
+    id: "aeroplane",
+    album: "In the Aeroplane Over the Sea",
+    artist: "Neutral Milk Hotel",
+    year: 1998,
+    genre: "Indie Folk",
+    label: "Merge",
+    hitTrack: "Features 'Holland, 1945' and 'Two-Headed Boy'",
+    imageUrl: itunes("In the Aeroplane Over the Sea Neutral Milk Hotel"),
+    focalX: 72, // faded postcard seashore
+    focalY: 80,
+    difficulty: 5,
+    albumAliases: ["Aeroplane Over the Sea", "In the Airplane Over the Sea"],
+    tint: "#c9a46a",
+  },
+  {
+    id: "endtroducing",
+    album: "Endtroducing.....",
+    artist: "DJ Shadow",
+    year: 1996,
+    genre: "Trip-Hop",
+    label: "Mo' Wax",
+    hitTrack: "Features 'Midnight in a Perfect World' and 'Organ Donor'",
+    imageUrl: itunes("Endtroducing DJ Shadow"),
+    focalX: 50, // record-shop crates
+    focalY: 72,
+    difficulty: 5,
+    tint: "#8b6d4c",
+  },
+  {
+    id: "saw-85-92",
+    album: "Selected Ambient Works 85–92",
+    artist: "Aphex Twin",
+    year: 1992,
+    genre: "Ambient Techno",
+    label: "Apollo",
+    hitTrack: "Features 'Xtal' and 'Ageispolis'",
+    imageUrl: itunes("Selected Ambient Works 85-92 Aphex Twin"),
+    focalX: 30,
+    focalY: 30,
+    difficulty: 5,
+    albumAliases: ["Selected Ambient Works 85-92", "Selected Ambient Works"],
+    tint: "#3d6fa8",
+  },
+  {
+    id: "donuts",
+    album: "Donuts",
+    artist: "J Dilla",
+    year: 2006,
+    genre: "Instrumental Hip-Hop",
+    label: "Stones Throw",
+    hitTrack: "Features 'Workinonit' and 'Last Donut of the Night'",
+    imageUrl: itunes("Donuts J Dilla"),
+    focalX: 50,
+    focalY: 50,
+    difficulty: 5,
+    tint: "#b9853b",
   },
 ];

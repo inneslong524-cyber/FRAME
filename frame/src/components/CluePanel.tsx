@@ -1,9 +1,9 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, Disc3, Lock, Mic2, Music2, Tag, X, ZoomOut } from "lucide-react";
+import { Check, Disc3, Lock, Mic2, Music2, Tag, Timer, X, ZoomOut } from "lucide-react";
 import type { AlbumPuzzle } from "@/data/puzzles";
-import { ARTIST_CREDIT, decadeOf } from "@/lib/game";
+import { decadeOf, ROUND_SECONDS } from "@/lib/game";
 import { spring } from "@/lib/motion";
 import type { GuessEntry } from "@/lib/storage";
 
@@ -56,8 +56,8 @@ export function CluePanel({ puzzle, stage, guesses }: { puzzle: AlbumPuzzle; sta
           })}
         </div>
         <p className="mt-3 flex items-start gap-2 text-[12px] leading-snug text-white/40">
-          <Mic2 className="mt-px size-3.5 shrink-0" />
-          Only know the artist? Guess them for {Math.round(ARTIST_CREDIT * 100)}% of the points.
+          <Disc3 className="mt-px size-3.5 shrink-0" />
+          Name the album title. Artist names don&apos;t count. You have {ROUND_SECONDS} seconds.
         </p>
       </section>
 
@@ -71,6 +71,7 @@ const PILL = {
   artist: { cls: "bg-sky-400/15 text-sky-300", icon: Mic2, label: "Artist" },
   wrong: { cls: "bg-rose-500/15 text-rose-300", icon: X, label: "Wrong" },
   skip: { cls: "bg-white/10 text-white/50", icon: ZoomOut, label: "Skipped" },
+  timeout: { cls: "bg-rose-500/15 text-rose-300", icon: Timer, label: "Time's up" },
 } as const;
 
 export function GuessHistory({ guesses }: { guesses: GuessEntry[] }) {
@@ -96,14 +97,14 @@ export function GuessHistory({ guesses }: { guesses: GuessEntry[] }) {
                 >
                   <span className="w-4 text-[11px] tabular-nums text-white/30">{i + 1}</span>
                   <span className="min-w-0 flex-1">
-                    <span className={`block truncate text-[13px] ${g.result === "skip" ? "italic text-white/40" : "text-white/85"}`}>
-                      {g.result === "skip" ? "Zoomed out" : g.text}
+                    <span className={`block truncate text-[13px] ${g.result === "skip" || g.result === "timeout" ? "italic text-white/40" : "text-white/85"}`}>
+                      {g.result === "skip" ? "Zoomed out" : g.result === "timeout" ? "Clock ran out" : g.text}
                     </span>
-                    {g.matched && <span className="block truncate text-[11px] text-emerald-300/70">Matched: {g.matched}</span>}
+                    {g.matched && <span className="block truncate text-[11px] text-emerald-300/70">Spelling corrected → {g.matched}</span>}
                   </span>
                   <span className={`flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${pill.cls}`}>
                     <Icon className="size-3" strokeWidth={2.6} />
-                    {g.result === "hit" && g.matched ? "Close enough" : pill.label}
+                    {pill.label}
                   </span>
                 </motion.li>
               );

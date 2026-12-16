@@ -1,13 +1,18 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowUp, Disc3, Mic2, Search, ZoomOut } from "lucide-react";
+import { ArrowUp, Disc3, Search, ZoomOut } from "lucide-react";
 import { useId, useMemo, useRef, useState } from "react";
 import { catalog } from "@/data/catalog";
+import { puzzles } from "@/data/puzzles";
 import { buildIndex, search } from "@/lib/fuzzy";
 import { spring } from "@/lib/motion";
 
-const index = buildIndex(catalog);
+// Album titles only, plus each puzzle's alternative spellings (e.g. "MBDTF").
+const index = buildIndex(
+  catalog,
+  Object.fromEntries(puzzles.flatMap((p) => (p.albumAliases ?? []).map((a) => [a, p.album]))),
+);
 
 interface Props {
   onGuess: (title: string, typed: string) => void;
@@ -52,9 +57,8 @@ export function GuessBar({ onGuess, onSkip, isLastStage, shakeKey }: Props) {
             className="glass-strong absolute inset-x-0 bottom-[calc(100%+10px)] z-30 origin-bottom overflow-hidden rounded-3xl p-1.5"
           >
             {results.map((r, i) => {
-              const Icon = r.type === "album" ? Disc3 : Mic2;
               return (
-                <li key={`${r.type}-${r.value}-${r.detail}`} role="option" aria-selected={i === active}>
+                <li key={r.value} role="option" aria-selected={i === active}>
                   <button
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
@@ -65,11 +69,8 @@ export function GuessBar({ onGuess, onSkip, isLastStage, shakeKey }: Props) {
                     {i === active && (
                       <motion.span layoutId="suggest-hl" className="absolute inset-0 rounded-2xl bg-white/10" transition={spring} />
                     )}
-                    <Icon className="relative size-4 shrink-0 text-white/50" />
-                    <span className="relative min-w-0 flex-1">
-                      <span className="block truncate text-[15px] font-medium text-white">{r.value}</span>
-                      <span className="block truncate text-xs text-white/45">{r.detail}</span>
-                    </span>
+                    <Disc3 className="relative size-4 shrink-0 text-white/50" />
+                    <span className="relative min-w-0 flex-1 truncate text-[15px] font-medium text-white">{r.value}</span>
                   </button>
                 </li>
               );
@@ -110,7 +111,7 @@ export function GuessBar({ onGuess, onSkip, isLastStage, shakeKey }: Props) {
                 setOpen(false);
               }
             }}
-            placeholder="Album title or artist…"
+            placeholder="Album title…"
             aria-label="Your guess"
             aria-autocomplete="list"
             aria-controls={listId}

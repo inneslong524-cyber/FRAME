@@ -19,7 +19,7 @@ export function Hints({ puzzle, stage }: { puzzle: AlbumPuzzle; stage: number })
             animate={{ opacity: 1 }}
             exit={{ opacity: 0, transition: { duration: 0.1 } }}
           >
-            Name the album (or just the artist). Clues unlock as the lens pulls back.
+            Name the album title. Clues unlock as the lens pulls back.
           </motion.p>
         )}
         {hints.map(({ at, icon: Icon, text }) => (

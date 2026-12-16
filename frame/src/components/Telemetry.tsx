@@ -4,9 +4,9 @@ import { motion, useSpring, useTransform } from "framer-motion";
 import { useEffect } from "react";
 import { Disc3, Flame, Mic2, Trophy } from "lucide-react";
 import type { AlbumPuzzle } from "@/data/puzzles";
-import { MAX_TOTAL, ROUNDS, STAGES, toneFor } from "@/lib/game";
+import { formatTime, MAX_TOTAL, ROUNDS, STAGES, TIER_NAMES, toneFor } from "@/lib/game";
 import { spring } from "@/lib/motion";
-import type { RoundRecord } from "@/lib/storage";
+import { totalTime, type RoundRecord } from "@/lib/storage";
 import { AnimatedNumber } from "./AnimatedNumber";
 
 const TONE_TEXT = { great: "text-emerald-400", ok: "text-amber-300", artist: "text-sky-300", miss: "text-rose-400" } as const;
@@ -92,6 +92,7 @@ export function Telemetry({
         <div className="mb-4 flex items-baseline gap-1.5">
           <AnimatedNumber roll value={total} className="text-[40px] font-semibold leading-none tracking-[-0.04em] tabular-nums" />
           <span className="text-sm text-white/40">/ {MAX_TOTAL.toLocaleString("en-US")}</span>
+          {totalTime(rounds) > 0 && <span className="ml-auto text-[12px] tabular-nums text-white/45">⏱ {formatTime(totalTime(rounds))}</span>}
         </div>
         <ul className="space-y-1">
           {Array.from({ length: ROUNDS }, (_, i) => {
@@ -110,7 +111,7 @@ export function Telemetry({
                 <span className="w-5 text-[12px] tabular-nums text-white/40">{i + 1}</span>
                 <Icon className={`size-3.5 ${finished || live ? "text-white/60" : "text-white/20"}`} />
                 <span className="min-w-0 flex-1 truncate text-[13px] text-white/70">
-                  {finished ? p.album : live ? `Zoom ${r.marks.length + 1}` : "—"}
+                  {finished ? p.album : live ? `Zoom ${r.marks.length + 1}` : <span className="text-white/30">{TIER_NAMES[p.difficulty - 1]}</span>}
                 </span>
                 <span
                   className={`text-[13px] font-semibold tabular-nums ${finished ? TONE_TEXT[toneFor(r)] : live ? "text-white" : "text-white/20"}`}

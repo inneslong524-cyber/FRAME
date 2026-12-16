@@ -10,8 +10,9 @@ export const LAUNCH_DATE = "2026-12-16";
 export const ROUNDS = 5;
 export const MAX_ROUND_SCORE = 1000;
 export const MAX_TOTAL = ROUNDS * MAX_ROUND_SCORE;
-/** Naming only the artist earns this share of the stage's points. */
-export const ARTIST_CREDIT = 0.75;
+/** Seconds on the clock for each round. */
+export const ROUND_SECONDS = 30;
+export const ROUND_MS = ROUND_SECONDS * 1000;
 
 export interface Stage {
   scale: number;
@@ -45,44 +46,77 @@ function seededShuffle<T>(list: T[], seed: string): T[] {
   return out;
 }
 
-function drawFrom(pool: AlbumPuzzle[], dateKey: string, pinned: AlbumPuzzle[]): AlbumPuzzle[] {
-  const chosen = pinned.slice(0, ROUNDS);
-  for (const p of seededShuffle(pool, `set:${dateKey}`)) {
-    if (chosen.length >= ROUNDS) break;
-    if (!chosen.includes(p)) chosen.push(p);
-  }
-  return chosen;
-}
-
 /**
- * Deterministic daily set: every visitor gets the same 5 distinct albums for a UTC date.
- * Albums pinned to the date come first; the rest are a seeded draw that avoids
- * anything from the previous day when the pool is big enough.
+ * Deterministic daily set: every visitor gets the same 5 albums for a UTC date, one per
+ * difficulty tier, so Round 1 is a mainstream classic and Round 5 a cult favourite.
+ * An album pinned to the date (`date` field) takes its tier's slot. Otherwise each tier
+ * cycles through its albums in a seeded order (no repeats until the tier runs out).
  */
 export function puzzlesForDate(dateKey: string, pool: AlbumPuzzle[] = puzzles): AlbumPuzzle[] {
-  const pinned = pool.filter((p) => p.date === dateKey);
-  const free = pool.filter((p) => !p.date);
-  const yesterday = new Date(Date.parse(`${dateKey}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
-  const prevIds = new Set(free.length >= ROUNDS * 2 ? drawFrom(free, yesterday, []).map((p) => p.id) : []);
-  const fresh = free.filter((p) => !prevIds.has(p.id));
-  return seededShuffle(drawFrom(fresh.length >= ROUNDS ? fresh : free, dateKey, pinned), `order:${dateKey}`);
+  const used = new Set<string>();
+  return TIERS.map((tier) => {
+    const pick = pickForTier(pool, tier, dateKey, used);
+    used.add(pick.id);
+    return pick;
+  });
+}
+
+export const TIERS = [1, 2, 3, 4, 5] as const;
+export const TIER_NAMES = ["Mainstream classic", "Well-known hit", "Fan favourite", "Deep cut", "Cult classic"];
+
+/**
+ * Each tier cycles through its albums in a seeded order, so an album can't come back
+ * until the rest of its tier has had a turn (and never on two days in a row).
+ */
+function cycleOrder(free: AlbumPuzzle[], tier: number, cycle: number): AlbumPuzzle[] {
+  const order = seededShuffle(free, `tier${tier}:cycle${cycle}`);
+  const prevLast = seededShuffle(free, `tier${tier}:cycle${cycle - 1}`).at(-1);
+  if (order.length > 1 && order[0] === prevLast) [order[0], order[1]] = [order[1], order[0]];
+  return order;
+}
+
+function pickForTier(pool: AlbumPuzzle[], tier: number, dateKey: string, used: Set<string>): AlbumPuzzle {
+  const pinned = pool.find((p) => p.date === dateKey && p.difficulty === tier && !used.has(p.id));
+  if (pinned) return pinned;
+  const free = pool.filter((p) => p.difficulty === tier && !p.date && !used.has(p.id));
+  if (free.length) {
+    const day = daysBetween(LAUNCH_DATE, dateKey);
+    const n = free.length;
+    const cycle = Math.floor(day / n);
+    return cycleOrder(free, tier, cycle)[day - cycle * n];
+  }
+  // Tier is empty (custom data): borrow the nearest-difficulty album not already used.
+  const spare = seededShuffle(
+    pool.filter((p) => !used.has(p.id)),
+    `spare${tier}:${dateKey}`,
+  ).sort((a, b) => Math.abs(a.difficulty - tier) - Math.abs(b.difficulty - tier));
+  return spare[0] ?? pool[0];
 }
 
 export const albumAnswers = (p: AlbumPuzzle) => [p.album, ...(p.albumAliases ?? [])];
-export const artistAnswers = (p: AlbumPuzzle) => [p.artist, ...(p.artistAliases ?? [])];
 
-/** Other real albums/artists: a guess that exactly names one of these is never fuzzy-accepted. */
+/**
+ * Other real albums and artists: a guess that exactly names one of these is never
+ * fuzzy-accepted (so typing an artist, even this album's own artist, is just wrong).
+ */
 export function otherNamesFor(p: AlbumPuzzle): Set<string> {
-  const mine = new Set([...albumAnswers(p), ...artistAnswers(p)].map(compact));
+  const mine = new Set(albumAnswers(p).map(compact));
   const all = catalog.flatMap((c) => [compact(c.album), compact(c.artist)]);
   return new Set(all.filter((t) => !mine.has(t)));
 }
 
 export const decadeOf = (year: number) => `${Math.floor(year / 10) * 10}s`;
 
-export function pointsFor(stage: number, match: "album" | "artist"): number {
-  const base = STAGES[stage].points;
-  return match === "album" ? base : Math.round(base * ARTIST_CREDIT);
+export function pointsFor(stage: number): number {
+  return STAGES[stage].points;
+}
+
+/** 84_300 → "1:24.3" (tie-breaker clock shown on results and the share card). */
+export function formatTime(ms: number): string {
+  const tenths = Math.max(0, Math.round(ms / 100));
+  const m = Math.floor(tenths / 600);
+  const sec = ((tenths % 600) / 10).toFixed(1);
+  return m ? `${m}:${sec.padStart(4, "0")}` : `${sec}s`;
 }
 
 export interface Badge {
@@ -161,7 +195,7 @@ export interface CrowdTotals {
 
 /**
  * Simulates today's crowd for the whole 5-round run (4,000 virtual players whose skill
- * carries across rounds; ~15% of solves are artist-only at 75%). Swap for a real API later.
+ * carries across rounds). Swap for a real API later.
  */
 export function crowdTotals(dateKey: string, set: AlbumPuzzle[], players = 4000): CrowdTotals {
   const rng = mulberry32(hashString(`crowd-total:${dateKey}`));
@@ -177,7 +211,7 @@ export function crowdTotals(dateKey: string, set: AlbumPuzzle[], players = 4000)
     for (const cdf of cdfs) {
       const u = phi(rho * skill + Math.sqrt(1 - rho * rho) * gauss(rng));
       const idx = cdf.findIndex((c) => u <= c);
-      if (idx >= 0 && idx < MAX_STAGES) total += pointsFor(idx, rng() < 0.15 ? "artist" : "album");
+      if (idx >= 0 && idx < MAX_STAGES) total += pointsFor(idx);
     }
     sample.push(total);
   }
@@ -218,12 +252,13 @@ export function shareText(opts: {
   rounds: { solvedStage: number | null; matchedBy?: "album" | "artist" }[];
   total: number;
   beat: number;
+  timeMs: number;
 }): string {
-  const { dateKey, rounds, total, beat } = opts;
+  const { dateKey, rounds, total, beat, timeMs } = opts;
   const squares = rounds.map((r) => TONE_SQUARE[toneFor(r)]).join(" ");
   const zooms = rounds.map((r) => (r.solvedStage === null ? "❌" : KEYCAP[r.solvedStage])).join(" ");
   const fmt = (n: number) => n.toLocaleString("en-US");
-  return `FRAME #${puzzleNumber(dateKey)} 💿 ${fmt(total)}/${fmt(MAX_TOTAL)}\n🎵 ${squares}\n🔎 ${zooms}\nTop ${Math.max(1, 100 - beat)}%`;
+  return `FRAME #${puzzleNumber(dateKey)} 💿 ${fmt(total)}/${fmt(MAX_TOTAL)}\n🎵 ${squares}\n🔎 ${zooms}\n⏱️ ${formatTime(timeMs)}\nTop ${Math.max(1, 100 - beat)}%`;
 }
 
 if (process.env.NODE_ENV !== "production") {

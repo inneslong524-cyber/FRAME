@@ -6,7 +6,8 @@ const LEGACY_KEY = "frame:v1";
 
 export interface GuessEntry {
   text: string;
-  result: "wrong" | "hit" | "artist" | "skip";
+  /** "artist" only appears in saves from before guesses became album-only */
+  result: "wrong" | "hit" | "artist" | "skip" | "timeout";
   matched?: string; // set when a typo was forgiven
 }
 
@@ -17,8 +18,13 @@ export interface RoundRecord {
   status: "playing" | "won" | "lost";
   score: number;
   solvedStage: number | null;
-  /** how the round was won: full title, or artist only (partial credit) */
+  /** how the round was won ("artist" only in saves from before album-only guessing) */
   matchedBy?: "album" | "artist";
+  /** epoch ms when the 30-second clock started (wall clock, so a reload doesn't reset it) */
+  startedAt?: number;
+  /** clock time used when the round ended */
+  timeMs?: number;
+  timedOut?: boolean;
 }
 
 export interface DayRecord {
@@ -29,6 +35,9 @@ export interface DayRecord {
   status: "playing" | "done";
   total: number;
 }
+
+/** Sum of the finished rounds' clock times: the tie-breaker shown with the total score. */
+export const totalTime = (rounds: RoundRecord[]) => rounds.reduce((a, r) => a + (r.timeMs ?? 0), 0);
 
 export interface SaveData {
   days: Record<string, DayRecord>;

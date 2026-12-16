@@ -1,0 +1,137 @@
+"use client";
+
+import { motion } from "framer-motion";
+import { useEffect, useRef } from "react";
+import { Award, Share2 } from "lucide-react";
+import type { Puzzle } from "@/data/puzzles";
+import { badgeFor, STAGES } from "@/lib/game";
+import { spring } from "@/lib/motion";
+import { AnimatedNumber } from "./AnimatedNumber";
+import { Countdown } from "./Countdown";
+
+interface Props {
+  puzzle: Puzzle;
+  won: boolean;
+  score: number;
+  solvedStage: number | null;
+  dist: number[];
+  beat: number;
+  onShare: () => void;
+}
+
+const rise = (delay: number) => ({
+  initial: { opacity: 0, y: 18, filter: "blur(6px)" },
+  animate: { opacity: 1, y: 0, filter: "blur(0px)" },
+  transition: { ...spring, delay },
+});
+
+export function Results({ puzzle, won, score, solvedStage, dist, beat, onShare }: Props) {
+  const badge = badgeFor(solvedStage);
+  const userRow = solvedStage ?? 5;
+  const max = Math.max(...dist);
+  const accent = won ? "#10B981" : "#3B82F6";
+  const ref = useRef<HTMLElement>(null);
+
+  // After the lens finishes pulling back, glide the results into view on small screens.
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const el = ref.current;
+      if (el && el.getBoundingClientRect().top > window.innerHeight * 0.6) {
+        el.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    }, 900);
+    return () => clearTimeout(t);
+  }, []);
+
+  return (
+    <motion.section ref={ref} {...rise(0.15)} className="glass w-full rounded-[32px] p-5 sm:p-6" aria-label="Results">
+      <motion.div {...rise(0.2)} className="text-center">
+        <p className="text-xs font-medium uppercase tracking-[0.12em] text-white/45">{puzzle.kind === "album" ? "Album" : "Film"} · {puzzle.year}</p>
+        <h2 className="mt-1 text-balance text-2xl font-semibold leading-tight tracking-tight sm:text-[28px]">{puzzle.answer}</h2>
+        <p className="mt-0.5 text-[15px] text-white/55">{puzzle.creator}</p>
+      </motion.div>
+
+      <motion.div {...rise(0.3)} className="mt-5 flex items-center justify-between rounded-3xl bg-white/[0.05] p-4 ring-1 ring-white/10">
+        <div className="flex items-center gap-3">
+          <div className="grid size-11 place-items-center rounded-2xl" style={{ background: `${accent}22`, color: accent }}>
+            <Award className="size-5" />
+          </div>
+          <div>
+            <div className="text-[15px] font-semibold tracking-tight">{badge.title}</div>
+            <div className="text-xs text-white/50">{badge.subtitle}</div>
+          </div>
+        </div>
+        <div className="text-right">
+          <AnimatedNumber value={score} className="block text-3xl font-semibold tabular-nums tracking-tight" />
+          <div className="text-[11px] text-white/40">of 1,000</div>
+        </div>
+      </motion.div>
+
+      <motion.div {...rise(0.4)} className="mt-6">
+        <div className="mb-3 flex items-baseline justify-between">
+          <h3 className="text-xs font-medium uppercase tracking-[0.1em] text-white/45">How you compare</h3>
+          <span className="text-[11px] text-white/30">Today&apos;s players</span>
+        </div>
+        <ul className="space-y-1.5">
+          {dist.map((pct, i) => {
+            const mine = i === userRow;
+            const label = i < STAGES.length ? `Zoom ${i + 1}` : "Missed";
+            return (
+              <li key={label} className="flex items-center gap-3 text-[13px]">
+                <span className={`w-14 shrink-0 ${mine ? "font-semibold text-white" : "text-white/50"}`}>{label}</span>
+                <div className="relative h-6 flex-1 overflow-hidden rounded-lg bg-white/[0.04]">
+                  <motion.div
+                    className="absolute inset-y-0 left-0 rounded-lg"
+                    style={{ background: mine ? accent : "rgba(255,255,255,0.14)", boxShadow: mine ? `0 0 24px -4px ${accent}` : undefined }}
+                    initial={{ width: "0%" }}
+                    animate={{ width: `${Math.max(4, (pct / max) * 100)}%` }}
+                    transition={{ ...spring, delay: 0.5 + i * 0.06 }}
+                  />
+                  {mine && (
+                    <motion.span
+                      className="absolute inset-y-0 right-2 flex items-center text-[10px] font-semibold uppercase tracking-wider text-white/80"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      transition={{ delay: 0.9 }}
+                    >
+                      You
+                    </motion.span>
+                  )}
+                </div>
+                <span className={`w-9 shrink-0 text-right tabular-nums ${mine ? "font-semibold text-white" : "text-white/50"}`}>{pct}%</span>
+              </li>
+            );
+          })}
+        </ul>
+        <motion.p {...rise(0.9)} className="mt-4 text-center text-[15px] text-white/80">
+          {won ? (
+            <>
+              You beat <span className="font-semibold" style={{ color: accent }}>{beat}%</span> of players today.
+            </>
+          ) : (
+            <>Only {dist[5]}% of players missed this one. Tomorrow&apos;s yours.</>
+          )}
+        </motion.p>
+      </motion.div>
+
+      <motion.div {...rise(0.55)} className="mt-6 flex items-center gap-2.5">
+        <motion.button
+          whileTap={{ scale: 0.95 }}
+          whileHover={{ scale: 1.015 }}
+          transition={spring}
+          onClick={onShare}
+          className="flex h-14 flex-1 items-center justify-center gap-2 rounded-full bg-white text-[15px] font-semibold text-black"
+        >
+          <Share2 className="size-4" strokeWidth={2.4} />
+          Share result
+        </motion.button>
+        <div className="flex h-14 flex-col items-center justify-center rounded-full bg-white/[0.06] px-5 ring-1 ring-white/10">
+          <span className="text-[10px] uppercase tracking-[0.1em] text-white/40">Next</span>
+          <Countdown className="text-[15px] font-semibold" />
+        </div>
+      </motion.div>
+
+      {puzzle.credit && <p className="mt-4 text-center text-[11px] leading-snug text-white/30">{puzzle.credit}</p>}
+    </motion.section>
+  );
+}

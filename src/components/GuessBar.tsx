@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowUp, Clapperboard, Disc3, Search, ZoomOut } from "lucide-react";
+import { ArrowUp, Disc3, Mic2, Search, ZoomOut } from "lucide-react";
 import { useId, useMemo, useRef, useState } from "react";
 import { catalog } from "@/data/catalog";
 import { buildIndex, search } from "@/lib/fuzzy";
@@ -23,11 +23,11 @@ export function GuessBar({ onGuess, onSkip, isLastStage, shakeKey }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const listId = useId();
 
-  const results = useMemo(() => search(index, query, 6), [query]);
+  const results = useMemo(() => search(index, query, 7), [query]);
   const showList = open && results.length > 0;
 
   const submit = (title?: string) => {
-    const value = title ?? (showList ? results[active]?.title : undefined) ?? query;
+    const value = title ?? (showList ? results[active]?.value : undefined) ?? query;
     if (!value.trim()) {
       inputRef.current?.focus();
       return;
@@ -52,14 +52,14 @@ export function GuessBar({ onGuess, onSkip, isLastStage, shakeKey }: Props) {
             className="glass-strong absolute inset-x-0 bottom-[calc(100%+10px)] z-30 origin-bottom overflow-hidden rounded-3xl p-1.5"
           >
             {results.map((r, i) => {
-              const Icon = r.kind === "album" ? Disc3 : Clapperboard;
+              const Icon = r.type === "album" ? Disc3 : Mic2;
               return (
-                <li key={`${r.title}-${r.year}`} role="option" aria-selected={i === active}>
+                <li key={`${r.type}-${r.value}-${r.detail}`} role="option" aria-selected={i === active}>
                   <button
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
                     onMouseEnter={() => setActive(i)}
-                    onClick={() => submit(r.title)}
+                    onClick={() => submit(r.value)}
                     className="relative flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left"
                   >
                     {i === active && (
@@ -67,8 +67,8 @@ export function GuessBar({ onGuess, onSkip, isLastStage, shakeKey }: Props) {
                     )}
                     <Icon className="relative size-4 shrink-0 text-white/50" />
                     <span className="relative min-w-0 flex-1">
-                      <span className="block truncate text-[15px] font-medium text-white">{r.title}</span>
-                      <span className="block truncate text-xs text-white/45">{r.creator}</span>
+                      <span className="block truncate text-[15px] font-medium text-white">{r.value}</span>
+                      <span className="block truncate text-xs text-white/45">{r.detail}</span>
                     </span>
                   </button>
                 </li>
@@ -110,7 +110,7 @@ export function GuessBar({ onGuess, onSkip, isLastStage, shakeKey }: Props) {
                 setOpen(false);
               }
             }}
-            placeholder="Album or film title…"
+            placeholder="Album title or artist…"
             aria-label="Your guess"
             aria-autocomplete="list"
             aria-controls={listId}

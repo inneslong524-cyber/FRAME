@@ -6,7 +6,7 @@ const LEGACY_KEY = "frame:v1";
 
 export interface GuessEntry {
   text: string;
-  result: "wrong" | "hit" | "skip";
+  result: "wrong" | "hit" | "artist" | "skip";
   matched?: string; // set when a typo was forgiven
 }
 
@@ -17,6 +17,8 @@ export interface RoundRecord {
   status: "playing" | "won" | "lost";
   score: number;
   solvedStage: number | null;
+  /** how the round was won: full title, or artist only (partial credit) */
+  matchedBy?: "album" | "artist";
 }
 
 export interface DayRecord {

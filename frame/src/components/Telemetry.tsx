@@ -1,14 +1,15 @@
 "use client";
 
-import { motion } from "framer-motion";
-import { Clapperboard, Disc3, Flame, Trophy } from "lucide-react";
-import type { Puzzle } from "@/data/puzzles";
+import { motion, useSpring, useTransform } from "framer-motion";
+import { useEffect } from "react";
+import { Disc3, Flame, Mic2, Trophy } from "lucide-react";
+import type { AlbumPuzzle } from "@/data/puzzles";
 import { MAX_TOTAL, ROUNDS, STAGES, toneFor } from "@/lib/game";
 import { spring } from "@/lib/motion";
 import type { RoundRecord } from "@/lib/storage";
 import { AnimatedNumber } from "./AnimatedNumber";
 
-const TONE_TEXT = { great: "text-emerald-400", ok: "text-amber-300", miss: "text-rose-400" } as const;
+const TONE_TEXT = { great: "text-emerald-400", ok: "text-amber-300", artist: "text-sky-300", miss: "text-rose-400" } as const;
 
 function Panel({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -42,7 +43,7 @@ export function LensReadout({ scale }: { scale: number }) {
         {[...STAGES.map((s) => s.scale), 1].map((s) => (
           <div key={s} className="absolute top-1.5 -translate-x-1/2" style={{ left: `${pos(s)}%` }}>
             <div className={`mx-auto h-3.5 w-px ${s >= scale ? "bg-white/50" : "bg-white/15"}`} />
-            <div className="mt-1 text-[9px] tabular-nums text-white/35">{s === 1.1 ? "" : `${s}×`}</div>
+            <div className="mt-1 text-[9px] tabular-nums text-white/35">{s === 1.08 ? "" : `${s}×`}</div>
           </div>
         ))}
         <motion.div
@@ -57,13 +58,13 @@ export function LensReadout({ scale }: { scale: number }) {
 }
 
 function AnimatedDecimal({ value }: { value: number }) {
-  // AnimatedNumber rounds to an integer, so animate tenths and place the dot ourselves.
-  return (
-    <span>
-      <AnimatedNumber value={Math.floor(value)} />.
-      <AnimatedNumber value={Math.round((value % 1) * 10)} />
-    </span>
-  );
+  // Animate hundredths as an integer, then format as x.xx (e.g. 4.20, 1.35).
+  const mv = useSpring(value * 100, { stiffness: 300, damping: 30 });
+  const text = useTransform(mv, (v) => (Math.round(v) / 100).toFixed(2));
+  useEffect(() => {
+    mv.set(value * 100);
+  }, [mv, value]);
+  return <motion.span>{text}</motion.span>;
 }
 
 export function Telemetry({
@@ -76,7 +77,7 @@ export function Telemetry({
   scale,
   done,
 }: {
-  set: Puzzle[];
+  set: AlbumPuzzle[];
   rounds: RoundRecord[];
   active: number;
   total: number;
@@ -98,7 +99,7 @@ export function Telemetry({
             const p = set[i];
             const finished = r && r.status !== "playing";
             const live = !done && i === active && !finished;
-            const Icon = p?.kind === "album" ? Disc3 : Clapperboard;
+            const Icon = finished && r.matchedBy === "artist" ? Mic2 : Disc3;
             return (
               <motion.li
                 key={i}
@@ -109,10 +110,10 @@ export function Telemetry({
                 <span className="w-5 text-[12px] tabular-nums text-white/40">{i + 1}</span>
                 <Icon className={`size-3.5 ${finished || live ? "text-white/60" : "text-white/20"}`} />
                 <span className="min-w-0 flex-1 truncate text-[13px] text-white/70">
-                  {finished ? p.answer : live ? `Zoom ${r.marks.length + 1}` : "—"}
+                  {finished ? p.album : live ? `Zoom ${r.marks.length + 1}` : "—"}
                 </span>
                 <span
-                  className={`text-[13px] font-semibold tabular-nums ${finished ? TONE_TEXT[toneFor(r.solvedStage)] : live ? "text-white" : "text-white/20"}`}
+                  className={`text-[13px] font-semibold tabular-nums ${finished ? TONE_TEXT[toneFor(r)] : live ? "text-white" : "text-white/20"}`}
                 >
                   {finished ? r.score.toLocaleString("en-US") : live ? <AnimatedNumber value={STAGES[r.marks.length].points} /> : "0"}
                 </span>

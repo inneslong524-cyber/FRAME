@@ -14,7 +14,7 @@ export function StatsSheet({ open, onClose, stats }: { open: boolean; onClose: (
     { label: "Current streak", value: stats.currentStreak },
     { label: "Max streak", value: stats.maxStreak },
     { label: "Days played", value: stats.played },
-    { label: "Rounds solved %", value: stats.winPct },
+    { label: "Covers named %", value: stats.winPct },
   ];
   return (
     <Sheet open={open} onClose={onClose} title="Your stats">

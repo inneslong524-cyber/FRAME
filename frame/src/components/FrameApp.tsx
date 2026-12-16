@@ -3,15 +3,18 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { BarChart3, CircleHelp, Flame } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Puzzle } from "@/data/puzzles";
+import type { AlbumPuzzle } from "@/data/puzzles";
 import { useToday } from "@/hooks/useClock";
+import { useArtwork } from "@/hooks/useArtwork";
 import { useDominantColor } from "@/hooks/useDominantColor";
 import { checkGuess, compact } from "@/lib/fuzzy";
 import {
-  answersFor,
+  albumAnswers,
+  artistAnswers,
   crowdTotals,
   MAX_STAGES,
-  otherTitlesFor,
+  otherNamesFor,
+  pointsFor,
   percentileBeat,
   puzzleNumber,
   puzzlesForDate,
@@ -58,6 +61,7 @@ function Header({ number, onHelp, onStats }: { number?: number; onHelp: () => vo
     <header className="flex items-center justify-between">
       <div className="flex items-baseline gap-2">
         <h1 className="text-[22px] font-semibold tracking-[-0.04em]">FRAME</h1>
+        <span className="hidden text-[13px] text-white/45 sm:inline">Daily Album Cover Challenge</span>
         <AnimatePresence>
           {number !== undefined && (
             <motion.span initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={spring} className="text-sm tabular-nums text-white/40">
@@ -126,9 +130,9 @@ export default function FrameApp() {
   );
 }
 
-const newRound = (p: Puzzle): RoundRecord => ({ puzzleId: p.id, marks: [], guesses: [], status: "playing", score: 0, solvedStage: null });
+const newRound = (p: AlbumPuzzle): RoundRecord => ({ puzzleId: p.id, marks: [], guesses: [], status: "playing", score: 0, solvedStage: null });
 
-function freshDay(set: Puzzle[]): DayRecord {
+function freshDay(set: AlbumPuzzle[]): DayRecord {
   return { puzzleIds: set.map((p) => p.id), rounds: [newRound(set[0])], active: 0, status: "playing", total: 0 };
 }
 
@@ -149,7 +153,8 @@ function Run({ date, record, stats, onUpdate }: { date: string; record?: DayReco
   const roundOver = round.status !== "playing";
   const stage = roundOver ? MAX_STAGES : round.marks.length;
   const scale = showSummary ? REVEAL_SCALE : roundOver ? REVEAL_SCALE : STAGES[stage].scale;
-  const glow = useDominantColor(puzzle);
+  const art = useArtwork(puzzle);
+  const glow = useDominantColor(puzzle, art.sources[0]);
 
   const crowd = useMemo(() => (showSummary ? crowdTotals(date, set) : null), [showSummary, date, set]);
   const beat = crowd ? percentileBeat(crowd.sample, day.total) : 0;
@@ -166,13 +171,14 @@ function Run({ date, record, stats, onUpdate }: { date: string; record?: DayReco
     [],
   );
 
-  const commitRound = (mark: Mark, entry: GuessEntry) => {
+  const commitRound = (mark: Mark, entry: GuessEntry, matchedBy?: "album" | "artist") => {
     const marks = [...round.marks, mark];
     const guesses = [...round.guesses, entry];
     let next: RoundRecord = { ...round, marks, guesses };
     if (mark === "hit") {
       const s = round.marks.length;
-      next = { ...next, status: "won", score: STAGES[s].points, solvedStage: s };
+      const by = matchedBy ?? "album";
+      next = { ...next, status: "won", score: pointsFor(s, by), solvedStage: s, matchedBy: by };
     } else if (marks.length >= MAX_STAGES) {
       next = { ...next, status: "lost", score: 0, solvedStage: null };
     }
@@ -185,20 +191,31 @@ function Run({ date, record, stats, onUpdate }: { date: string; record?: DayReco
 
   const onGuess = (title: string, typed: string) => {
     if (roundOver) return;
-    const answers = answersFor(puzzle);
-    const others = otherTitlesFor(puzzle);
-    const res = checkGuess(title, answers, others);
-    if (res.correct) {
-      // If they picked the autocorrected suggestion for a misspelling, still tell them it was forgiven.
-      if (!res.fuzzy && typed && typed !== title && !compact(title).startsWith(compact(typed)) && checkGuess(typed, answers, others).fuzzy) {
-        res.fuzzy = true;
-      }
-      if (res.fuzzy) showToast(`Close enough! Matched: ${puzzle.answer}`, "close");
-      commitRound("hit", { text: res.fuzzy && typed ? typed : title, result: "hit", matched: res.fuzzy ? puzzle.answer : undefined });
-    } else {
+    const albums = albumAnswers(puzzle);
+    const artists = artistAnswers(puzzle);
+    const others = otherNamesFor(puzzle);
+    const res = checkGuess(title, albums, artists, others);
+    if (!res.match) {
       setShakeKey((k) => k + 1);
       commitRound("wrong", { text: title, result: "wrong" });
+      return;
     }
+    // If they picked the autocorrected suggestion for a misspelling, still tell them it was forgiven.
+    if (!res.fuzzy && typed && typed !== title && !compact(title).startsWith(compact(typed)) && checkGuess(typed, albums, artists, others).fuzzy) {
+      res.fuzzy = true;
+    }
+    const name = res.match === "album" ? puzzle.album : puzzle.artist;
+    const pts = pointsFor(round.marks.length, res.match);
+    if (res.match === "artist") {
+      showToast(`${res.fuzzy ? "Close enough! " : ""}Right artist: ${puzzle.artist} · +${pts} (75%)`, "close");
+    } else if (res.fuzzy) {
+      showToast(`Close enough! Matched: ${puzzle.album}`, "close");
+    }
+    commitRound(
+      "hit",
+      { text: res.fuzzy && typed ? typed : title, result: res.match === "album" ? "hit" : "artist", matched: res.fuzzy ? name : undefined },
+      res.match,
+    );
   };
 
   const onNext = useCallback(() => {
@@ -272,12 +289,12 @@ function Run({ date, record, stats, onUpdate }: { date: string; record?: DayReco
                 animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
                 transition={spring}
               >
-                <Lens puzzle={puzzle} scale={scale} revealed={roundOver} />
+                <Lens puzzle={puzzle} art={art} scale={scale} revealed={roundOver} />
               </motion.div>
 
               <AnimatePresence mode="popLayout" initial={false}>
                 {roundOver ? (
-                  <RoundReveal key="reveal" puzzle={puzzle} round={round} isLast={day.active === ROUNDS - 1} onNext={onNext} />
+                  <RoundReveal key="reveal" puzzle={puzzle} round={round} link={art.link} isLast={day.active === ROUNDS - 1} onNext={onNext} />
                 ) : (
                   <motion.div key="play" layout exit={{ opacity: 0, y: 20, filter: "blur(6px)" }} transition={spring} className="mt-auto flex flex-col gap-3">
                     <div className="lg:hidden">
@@ -317,9 +334,9 @@ function Run({ date, record, stats, onUpdate }: { date: string; record?: DayReco
         {showSummary ? (
           <div className="flex flex-col gap-4">
             <section className="glass rounded-[28px] p-5">
-              <h3 className="mb-3 text-[11px] font-medium uppercase tracking-[0.12em] text-white/45">Next FRAME</h3>
+              <h3 className="mb-3 text-[11px] font-medium uppercase tracking-[0.12em] text-white/45">Next drop</h3>
               <Countdown className="text-[40px] font-semibold leading-none tracking-[-0.04em]" />
-              <p className="mt-2 text-[13px] text-white/45">Five new frames at midnight UTC.</p>
+              <p className="mt-2 text-[13px] text-white/45">Five new covers drop at midnight UTC.</p>
             </section>
             <section className="glass flex items-center gap-3 rounded-[28px] p-5">
               <Flame className="size-5 text-orange-400" />

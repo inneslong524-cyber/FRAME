@@ -1,361 +1,359 @@
 /**
- * FRAME — daily puzzle dataset
- * ------------------------------------------------------------------
- * Swap in your own puzzles here. Every field is plain data, so this file
- * can be replaced by a JSON import later without touching the game code.
+ * FRAME — Daily Album Cover Challenge · puzzle dataset
+ * ======================================================================
  *
- *  image        Primary image URL. Use any high-res, CORS-agnostic URL
- *               (a file in /public like "/puzzles/my-cover.jpg" is the most
- *               reliable option for production).
- *  fallbacks    Optional extra URLs, tried in order if `image` fails to load.
- *               If every URL fails the game renders a generated placeholder,
- *               so a broken link never breaks the daily puzzle.
- *  focalX/Y     Percentages (0–100) from the image's top-left corner. The
- *               lens zooms out *around* this point, so Stage 1 (6× macro)
- *               lands exactly here. Pick a detail that is intriguing but not
- *               an instant giveaway.
- *  answer       Must match a `title` in src/data/catalog.ts so it shows up in
- *               autocomplete (the build-time check in src/lib/game.ts warns
- *               in dev if it does not).
- *  aliases      Extra accepted spellings.
- *  difficulty   1 (easy) – 5 (hard). Shapes the simulated crowd curve.
- *  tint         Optional fallback glow colour (any CSS colour). The ambient glow
- *               samples the image's dominant colour when the host allows it
- *               (CORS) and falls back to this.
- *  date         Optional "YYYY-MM-DD" (UTC) to force a puzzle into that day's
- *               5-round set. Otherwise each day's 5 puzzles are drawn
- *               deterministically from the whole pool (see src/lib/game.ts).
+ * ADDING AN ALBUM (≈30 seconds)
+ * ----------------------------------------------------------------------
+ * 1. Copy any entry below and change the text fields.
+ * 2. Artwork — pick ONE:
  *
- * Placeholder imagery: every image below is public domain (pre-1929 works,
- * or works whose copyright has expired) served from Wikimedia Commons /
- * Wikipedia. The "album" puzzles use the public-domain paintings that
- * those albums famously used as cover art. Replace freely.
+ *    a) Easiest: `imageUrl: itunes("Album Title Artist Name")`
+ *       The game looks the cover up on Apple's public iTunes Search API at
+ *       runtime and uses the official 1200×1200 square artwork.
+ *
+ *    b) Paste a direct URL. To grab the official square art yourself, open
+ *         https://itunes.apple.com/search?entity=album&limit=5&term=abbey+road+beatles
+ *       in your browser, copy an `artworkUrl100` value and change the
+ *       "100x100bb" part to "1200x1200bb", e.g.
+ *         https://is1-ssl.mzstatic.com/image/thumb/Music…/1200x1200bb.jpg
+ *       Wikipedia / Wikimedia Commons file URLs work too (right-click the
+ *       cover on the album's Wikipedia page → "Copy image address").
+ *
+ *    c) Self-host: put `abbey-road.jpg` in /public/covers/ and use
+ *       `imageUrl: "/covers/abbey-road.jpg"` (fastest, no third party).
+ *
+ *    Whatever happens, a broken URL never breaks the puzzle: the game falls
+ *    back to a generated sleeve in the album's `tint` colour.
+ *
+ * 3. focalX / focalY — percentages (0–100) from the cover's top-left. Stage 1
+ *    zooms 4.2× around this point, so choose a textured, colourful detail and
+ *    keep it AWAY from the title / artist lettering. Open the cover, hover the
+ *    spot, and estimate: left edge = 0, right edge = 100.
+ *
+ * 4. Make sure the album is in src/data/catalog.ts so autocomplete offers it.
+ *
+ * Covers are copyrighted by their labels/artists. Check the iTunes Search API
+ * terms (or the image licence) before a public launch; the reveal card links
+ * each album to Apple Music when the lookup finds it.
  */
 
-export type PuzzleKind = "album" | "film";
-
-export interface Puzzle {
+export interface AlbumPuzzle {
   id: string;
-  kind: PuzzleKind;
-  answer: string;
-  creator: string; // artist or director
+  album: string;
+  artist: string;
   year: number;
-  category: string; // Stage 2 hint
-  trivia: string; // Stage 4 hint
-  image: string;
-  fallbacks?: string[];
+  genre: string; // Stage 2 clue is "<decade> <genre>", e.g. "2010s Hip-Hop"
+  label: string; // Stage 3 clue (with the exact year)
+  hitTrack: string; // Stage 4 clue
+  imageUrl: string;
   focalX: number;
   focalY: number;
-  difficulty: 1 | 2 | 3 | 4 | 5;
-  aliases?: string[];
-  credit?: string; // image attribution shown on the results card
-  tint?: string;
-  date?: string;
+  /** Optional extras */
+  albumAliases?: string[];
+  artistAliases?: string[];
+  difficulty?: 1 | 2 | 3 | 4 | 5; // shapes the simulated crowd curve (default 3)
+  tint?: string; // fallback glow + placeholder colour
+  date?: string; // "YYYY-MM-DD" (UTC) to force into that day's set
 }
 
-/** Wikipedia's FilePath endpoint resolves both local and Commons files. */
-const wiki = (file: string, width = 1600) =>
-  `https://en.wikipedia.org/wiki/Special:FilePath/${encodeURIComponent(file)}?width=${width}`;
-const commons = (file: string, width = 1600) =>
-  `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(file)}?width=${width}`;
+/** Artwork looked up at runtime via Apple's iTunes Search API (see note above). */
+export const itunes = (term: string) => `itunes:${term}`;
 
-export const puzzles: Puzzle[] = [
+export const puzzles: AlbumPuzzle[] = [
+  {
+    id: "abbey-road",
+    album: "Abbey Road",
+    artist: "The Beatles",
+    year: 1969,
+    genre: "Rock",
+    label: "Apple Records",
+    hitTrack: "Features 'Come Together' and 'Here Comes the Sun'",
+    imageUrl: itunes("Abbey Road The Beatles"),
+    focalX: 50, // the zebra-crossing stripes underfoot
+    focalY: 80,
+    difficulty: 1,
+    artistAliases: ["Beatles"],
+    tint: "#6d8fb3",
+  },
+  {
+    id: "dark-side",
+    album: "The Dark Side of the Moon",
+    artist: "Pink Floyd",
+    year: 1973,
+    genre: "Progressive Rock",
+    label: "Harvest",
+    hitTrack: "Features 'Money' and 'Time'",
+    imageUrl: itunes("The Dark Side of the Moon Pink Floyd"),
+    focalX: 80, // the rainbow fanning out of the prism
+    focalY: 54,
+    difficulty: 1,
+    albumAliases: ["Dark Side of the Moon"],
+    tint: "#6b3fa0",
+  },
+  {
+    id: "rumours",
+    album: "Rumours",
+    artist: "Fleetwood Mac",
+    year: 1977,
+    genre: "Soft Rock",
+    label: "Warner Bros.",
+    hitTrack: "Features 'Dreams' and 'Go Your Own Way'",
+    imageUrl: itunes("Rumours Fleetwood Mac"),
+    focalX: 52, // flowing chiffon sleeve
+    focalY: 48,
+    difficulty: 2,
+    albumAliases: ["Rumors"],
+    tint: "#b7a58a",
+  },
+  {
+    id: "nevermind",
+    album: "Nevermind",
+    artist: "Nirvana",
+    year: 1991,
+    genre: "Grunge",
+    label: "DGC",
+    hitTrack: "Features the breakthrough hit 'Smells Like Teen Spirit'",
+    imageUrl: itunes("Nevermind Nirvana"),
+    focalX: 72, // the dollar bill on the fish-hook
+    focalY: 50,
+    difficulty: 2,
+    tint: "#1f7fbf",
+  },
+  {
+    id: "thriller",
+    album: "Thriller",
+    artist: "Michael Jackson",
+    year: 1982,
+    genre: "Pop",
+    label: "Epic",
+    hitTrack: "Features 'Billie Jean' and 'Beat It'",
+    imageUrl: itunes("Thriller Michael Jackson"),
+    focalX: 52, // white suit lapel and shirt collar
+    focalY: 62,
+    difficulty: 2,
+    artistAliases: ["MJ"],
+    tint: "#d9d2c5",
+  },
+  {
+    id: "ok-computer",
+    album: "OK Computer",
+    artist: "Radiohead",
+    year: 1997,
+    genre: "Alternative Rock",
+    label: "Parlophone",
+    hitTrack: "Features 'Karma Police' and 'Paranoid Android'",
+    imageUrl: itunes("OK Computer Radiohead"),
+    focalX: 42, // blue-white motorway collage
+    focalY: 60,
+    difficulty: 3,
+    tint: "#8fb4c9",
+  },
+  {
+    id: "velvet-underground",
+    album: "The Velvet Underground & Nico",
+    artist: "The Velvet Underground",
+    year: 1967,
+    genre: "Art Rock",
+    label: "Verve",
+    hitTrack: "Features 'Sunday Morning' and 'I'm Waiting for the Man'",
+    imageUrl: itunes("The Velvet Underground & Nico"),
+    focalX: 58, // speckled banana skin
+    focalY: 48,
+    difficulty: 3,
+    albumAliases: ["The Velvet Underground and Nico", "Velvet Underground & Nico"],
+    artistAliases: ["Velvet Underground"],
+    tint: "#e8c94a",
+  },
+  {
+    id: "back-to-black",
+    album: "Back to Black",
+    artist: "Amy Winehouse",
+    year: 2006,
+    genre: "Soul",
+    label: "Island",
+    hitTrack: "Features 'Rehab' and 'You Know I'm No Good'",
+    imageUrl: itunes("Back to Black Amy Winehouse"),
+    focalX: 48, // beehive hair
+    focalY: 30,
+    difficulty: 2,
+    tint: "#3a3633",
+  },
   {
     id: "viva-la-vida",
-    kind: "album",
-    answer: "Viva la Vida or Death and All His Friends",
-    creator: "Coldplay",
+    album: "Viva la Vida or Death and All His Friends",
+    artist: "Coldplay",
     year: 2008,
-    category: "2000s Alt-Rock Album",
-    trivia: "The cover is an 1830 painting that hangs in the Louvre.",
-    image: commons("Eugène Delacroix - La liberté guidant le peuple.jpg"),
-    fallbacks: [wiki("Eugène Delacroix - La liberté guidant le peuple.jpg")],
-    // ↓ Drop your own focal point here (the raised tricolour flag)
-    focalX: 42,
-    focalY: 14,
+    genre: "Alternative Rock",
+    label: "Parlophone",
+    hitTrack: "Features the lead single 'Violet Hill'",
+    imageUrl: itunes("Viva la Vida or Death and All His Friends Coldplay"),
+    focalX: 30, // smoke and figures on the barricade
+    focalY: 62,
     difficulty: 3,
-    aliases: ["Viva la Vida"],
-    credit: "Eugène Delacroix, Liberty Leading the People (1830). Public domain.",
+    albumAliases: ["Viva la Vida"],
     tint: "#5b6fa8",
   },
   {
-    id: "metropolis",
-    kind: "film",
-    answer: "Metropolis",
-    creator: "Fritz Lang",
-    year: 1927,
-    category: "Silent Sci-Fi Film",
-    trivia: "Its gleaming robot 'Maschinenmensch' inspired C-3PO.",
-    image: wiki("Metropolis (German three-sheet poster).jpg"),
-    fallbacks: [commons("Metropolis (German three-sheet poster).jpg")],
-    focalX: 50,
-    focalY: 30,
+    id: "mbdtf",
+    album: "My Beautiful Dark Twisted Fantasy",
+    artist: "Kanye West",
+    year: 2010,
+    genre: "Hip-Hop",
+    label: "Roc-A-Fella / Def Jam",
+    hitTrack: "Features 'Runaway' and 'Power'",
+    imageUrl: itunes("My Beautiful Dark Twisted Fantasy Kanye West"),
+    focalX: 50, // the framed painting's brushwork
+    focalY: 50,
+    difficulty: 3,
+    albumAliases: ["MBDTF"],
+    artistAliases: ["Kanye", "Ye"],
+    tint: "#c0262d",
+  },
+  {
+    id: "21",
+    album: "21",
+    artist: "Adele",
+    year: 2011,
+    genre: "Pop Soul",
+    label: "XL Recordings",
+    hitTrack: "Features 'Rolling in the Deep' and 'Someone Like You'",
+    imageUrl: itunes("21 Adele"),
+    focalX: 58, // hand and hair, black-and-white
+    focalY: 66,
     difficulty: 2,
-    credit: "Heinz Schulz-Neudamm, Metropolis poster (1927). Public domain.",
-    tint: "#c9a227",
-  },
-  {
-    id: "fleet-foxes",
-    kind: "album",
-    answer: "Fleet Foxes",
-    creator: "Fleet Foxes",
-    year: 2008,
-    category: "2000s Indie Folk Album",
-    trivia: "The cover packs over 100 Flemish proverbs into one village scene.",
-    image: commons("Pieter Brueghel the Elder - The Dutch Proverbs - Google Art Project.jpg"),
-    fallbacks: [wiki("Pieter Brueghel the Elder - The Dutch Proverbs - Google Art Project.jpg")],
-    focalX: 36,
-    focalY: 62,
-    difficulty: 5,
-    credit: "Pieter Bruegel the Elder, Netherlandish Proverbs (1559). Public domain.",
-    tint: "#7d8c5a",
-  },
-  {
-    id: "trip-to-the-moon",
-    kind: "film",
-    answer: "A Trip to the Moon",
-    creator: "Georges Méliès",
-    year: 1902,
-    category: "Silent Fantasy Short",
-    trivia: "A capsule fired from a giant cannon hits the Man in the Moon in the eye.",
-    image: commons("Le Voyage dans la lune.jpg"),
-    fallbacks: [commons("Voyage dans la lune (1902) still03.jpg"), wiki("Le Voyage dans la lune.jpg")],
-    focalX: 42,
-    focalY: 40,
-    difficulty: 2,
-    aliases: ["Le Voyage dans la Lune", "Trip to the Moon"],
-    credit: "Georges Méliès, Le Voyage dans la Lune (1902). Public domain.",
-    tint: "#9a9a9a",
-  },
-  {
-    id: "nosferatu",
-    kind: "film",
-    answer: "Nosferatu",
-    creator: "F. W. Murnau",
-    year: 1922,
-    category: "Silent Horror Film",
-    trivia: "An unauthorised adaptation of Dracula — a court ordered all prints destroyed.",
-    image: wiki("Schreck.jpg"),
-    fallbacks: [commons("Schreck.jpg")],
-    focalX: 50,
-    focalY: 32,
-    difficulty: 3,
-    aliases: ["Nosferatu, a Symphony of Horror", "Nosferatu: A Symphony of Horror"],
-    credit: "Max Schreck in Nosferatu (1922). Public domain.",
-    tint: "#556070",
-  },
-  {
-    id: "safety-last",
-    kind: "film",
-    answer: "Safety Last!",
-    creator: "Fred C. Newmeyer & Sam Taylor",
-    year: 1923,
-    category: "Silent Comedy Film",
-    trivia: "Its star performed this famous stunt with a partially amputated hand.",
-    image: commons("Safetylast-1.jpg"),
-    fallbacks: [wiki("Safetylast-1.jpg")],
-    focalX: 50,
-    focalY: 38,
-    difficulty: 3,
-    aliases: ["Safety Last"],
-    credit: "Harold Lloyd in Safety Last! (1923). Public domain.",
-    tint: "#8f8f8f",
-  },
-  {
-    id: "caligari",
-    kind: "film",
-    answer: "The Cabinet of Dr. Caligari",
-    creator: "Robert Wiene",
-    year: 1920,
-    category: "German Expressionist Film",
-    trivia: "Its jagged sets were painted directly onto canvas backdrops.",
-    image: wiki("CABINET DES DR CALIGARI 01.jpg"),
-    fallbacks: [commons("CABINET DES DR CALIGARI 01.jpg")],
-    focalX: 50,
-    focalY: 45,
-    difficulty: 4,
-    aliases: ["Das Cabinet des Dr. Caligari", "Cabinet of Dr Caligari"],
-    credit: "The Cabinet of Dr. Caligari (1920). Public domain.",
-    tint: "#7a8a5e",
-  },
-  {
-    id: "deep-purple",
-    kind: "album",
-    answer: "Deep Purple",
-    creator: "Deep Purple",
-    year: 1969,
-    category: "1960s Hard Rock Album",
-    trivia: "The band's third LP borrowed a 500-year-old triptych from the Prado.",
-    image: commons("The Garden of Earthly Delights by Bosch High Resolution.jpg"),
-    fallbacks: [wiki("The Garden of Earthly Delights by Bosch High Resolution.jpg")],
-    focalX: 84,
-    focalY: 30,
-    difficulty: 5,
-    aliases: ["Deep Purple III"],
-    credit: "Hieronymus Bosch, The Garden of Earthly Delights (c. 1500). Public domain.",
-    tint: "#6d5a8c",
-  },
-  {
-    id: "rum-sodomy",
-    kind: "album",
-    answer: "Rum Sodomy & the Lash",
-    creator: "The Pogues",
-    year: 1985,
-    category: "1980s Celtic Punk Album",
-    trivia: "The cover pastes the band's faces onto an 1819 shipwreck painting.",
-    image: wiki("JEAN LOUIS THÉODORE GÉRICAULT - La Balsa de la Medusa (Museo del Louvre, 1818-19).jpg"),
-    fallbacks: [commons("JEAN LOUIS THÉODORE GÉRICAULT - La Balsa de la Medusa (Museo del Louvre, 1818-19).jpg")],
-    focalX: 78,
-    focalY: 30,
-    difficulty: 5,
-    aliases: ["Rum, Sodomy and the Lash", "Rum Sodomy and the Lash"],
-    credit: "Théodore Géricault, The Raft of the Medusa (1819). Public domain.",
-    tint: "#7a5a32",
-  },
-  {
-    id: "jazz-singer",
-    kind: "film",
-    answer: "The Jazz Singer",
-    creator: "Alan Crosland",
-    year: 1927,
-    category: "Early Musical Film",
-    trivia: "\"You ain't heard nothin' yet!\" — the first feature with synchronised dialogue.",
-    image: wiki("The Jazz Singer 1927 Poster.jpg"),
-    fallbacks: [commons("The Jazz Singer 1927 Poster.jpg")],
-    focalX: 50,
-    focalY: 40,
-    difficulty: 3,
-    credit: "The Jazz Singer poster (1927). Public domain.",
-    tint: "#b0563a",
-  },
-  {
-    id: "phantom-opera",
-    kind: "film",
-    answer: "The Phantom of the Opera",
-    creator: "Rupert Julian",
-    year: 1925,
-    category: "Silent Horror Film",
-    trivia: "Lon Chaney designed his own skull-like make-up and kept it secret until release.",
-    image: wiki("Phantom of the opera 1925 poster.jpg"),
-    fallbacks: [commons("Phantom of the opera 1925 poster.jpg")],
-    focalX: 50,
-    focalY: 30,
-    difficulty: 2,
-    credit: "The Phantom of the Opera poster (1925). Public domain.",
-    tint: "#2f6b5a",
-  },
-  {
-    id: "the-general",
-    kind: "film",
-    answer: "The General",
-    creator: "Buster Keaton & Clyde Bruckman",
-    year: 1926,
-    category: "Silent Action Comedy",
-    trivia: "A Civil War locomotive chase — they really wrecked a real train on a burning bridge.",
-    image: wiki("The general movie poster.jpg"),
-    fallbacks: [commons("The general movie poster.jpg")],
-    focalX: 50,
-    focalY: 35,
-    difficulty: 3,
-    credit: "The General poster (1926). Public domain.",
-    tint: "#a0662e",
-  },
-  {
-    id: "great-train-robbery",
-    kind: "film",
-    answer: "The Great Train Robbery",
-    creator: "Edwin S. Porter",
-    year: 1903,
-    category: "Silent Western Short",
-    trivia: "Its final shot of an outlaw firing straight at the audience made viewers duck.",
-    image: commons("Great train robbery still.jpg"),
-    fallbacks: [wiki("Great train robbery still.jpg")],
-    focalX: 50,
-    focalY: 40,
-    difficulty: 4,
-    credit: "The Great Train Robbery (1903). Public domain.",
-    tint: "#8a7a5c",
-  },
-  {
-    id: "potemkin",
-    kind: "film",
-    answer: "Battleship Potemkin",
-    creator: "Sergei Eisenstein",
-    year: 1925,
-    category: "Soviet Silent Drama",
-    trivia: "Its Odessa Steps massacre and runaway pram are among cinema's most copied scenes.",
-    image: commons("Vintage Potemkin.jpg"),
-    fallbacks: [wiki("Vintage Potemkin.jpg")],
-    focalX: 50,
-    focalY: 40,
-    difficulty: 3,
-    aliases: ["The Battleship Potemkin", "Potemkin"],
-    credit: "Battleship Potemkin poster (1925). Public domain.",
-    tint: "#b23a2e",
-  },
-  {
-    id: "the-kid",
-    kind: "film",
-    answer: "The Kid",
-    creator: "Charlie Chaplin",
-    year: 1921,
-    category: "Silent Comedy-Drama",
-    trivia: "The Tramp raises an abandoned baby who grows up to break windows for business.",
-    image: wiki("Chaplin The Kid.jpg"),
-    fallbacks: [commons("Chaplin The Kid.jpg")],
-    focalX: 45,
-    focalY: 40,
-    difficulty: 2,
-    credit: "Charlie Chaplin and Jackie Coogan in The Kid (1921). Public domain.",
     tint: "#8c8c8c",
   },
   {
-    id: "gold-rush",
-    kind: "film",
-    answer: "The Gold Rush",
-    creator: "Charlie Chaplin",
-    year: 1925,
-    category: "Silent Adventure Comedy",
-    trivia: "A starving prospector cooks and eats his own boot, laces and all.",
-    image: wiki("Gold rush poster.jpg"),
-    fallbacks: [wiki("Chaplin the gold rush boot.jpg")],
-    focalX: 50,
-    focalY: 40,
+    id: "ram",
+    album: "Random Access Memories",
+    artist: "Daft Punk",
+    year: 2013,
+    genre: "Electronic",
+    label: "Columbia",
+    hitTrack: "Features the #1 hit 'Get Lucky'",
+    imageUrl: itunes("Random Access Memories Daft Punk"),
+    focalX: 38, // chrome helmet reflection
+    focalY: 52,
     difficulty: 2,
-    credit: "The Gold Rush (1925). Public domain.",
-    tint: "#c2a04a",
+    albumAliases: ["RAM"],
+    tint: "#9c8a6a",
   },
   {
-    id: "sunrise",
-    kind: "film",
-    answer: "Sunrise",
-    creator: "F. W. Murnau",
-    year: 1927,
-    category: "Silent Romantic Drama",
-    trivia: "Won a one-off Oscar for 'Unique and Artistic Production' at the very first ceremony.",
-    image: wiki("Janet Gaynor - Sunrise (1927).jpg"),
-    fallbacks: [commons("Janet Gaynor - Sunrise (1927).jpg")],
-    focalX: 50,
-    focalY: 35,
-    difficulty: 4,
-    aliases: ["Sunrise: A Song of Two Humans"],
-    credit: "Janet Gaynor in Sunrise (1927). Public domain.",
-    tint: "#d9a066",
-  },
-  {
-    id: "wings",
-    kind: "film",
-    answer: "Wings",
-    creator: "William A. Wellman",
-    year: 1927,
-    category: "Silent War Film",
-    trivia: "The first film ever to win the Academy Award for Best Picture.",
-    image: wiki("Wings poster.jpg"),
-    fallbacks: [commons("Wings poster.jpg")],
-    focalX: 50,
-    focalY: 35,
+    id: "am",
+    album: "AM",
+    artist: "Arctic Monkeys",
+    year: 2013,
+    genre: "Indie Rock",
+    label: "Domino",
+    hitTrack: "Features 'Do I Wanna Know?' and 'R U Mine?'",
+    imageUrl: itunes("AM Arctic Monkeys"),
+    focalX: 30, // edge of the white sound-wave lines
+    focalY: 50,
     difficulty: 3,
-    credit: "Wings poster (1927). Public domain.",
-    tint: "#4a78a8",
+    tint: "#5a5a5a",
+  },
+  {
+    id: "tpab",
+    album: "To Pimp a Butterfly",
+    artist: "Kendrick Lamar",
+    year: 2015,
+    genre: "Hip-Hop",
+    label: "Top Dawg / Aftermath / Interscope",
+    hitTrack: "Features 'Alright' and 'King Kunta'",
+    imageUrl: itunes("To Pimp a Butterfly Kendrick Lamar"),
+    focalX: 50, // crowd on the White House lawn
+    focalY: 62,
+    difficulty: 3,
+    albumAliases: ["TPAB"],
+    artistAliases: ["Kendrick"],
+    tint: "#7a7a7a",
+  },
+  {
+    id: "currents",
+    album: "Currents",
+    artist: "Tame Impala",
+    year: 2015,
+    genre: "Psychedelic Pop",
+    label: "Modular / Interscope",
+    hitTrack: "Features 'The Less I Know the Better'",
+    imageUrl: itunes("Currents Tame Impala"),
+    focalX: 30, // swirling vortex lines
+    focalY: 60,
+    difficulty: 4,
+    tint: "#b4472d",
+  },
+  {
+    id: "1989",
+    album: "1989",
+    artist: "Taylor Swift",
+    year: 2014,
+    genre: "Pop",
+    label: "Big Machine",
+    hitTrack: "Features 'Shake It Off', 'Blank Space' and 'Style'",
+    imageUrl: itunes("1989 Taylor Swift"),
+    focalX: 45, // seagull sweatshirt
+    focalY: 78,
+    difficulty: 2,
+    artistAliases: ["Taylor", "T Swift"],
+    tint: "#c9b8a2",
+  },
+  {
+    id: "blonde",
+    album: "Blonde",
+    artist: "Frank Ocean",
+    year: 2016,
+    genre: "R&B",
+    label: "Boys Don't Cry",
+    hitTrack: "Features 'Nikes', 'Ivy' and 'Pink + White'",
+    imageUrl: itunes("Blonde Frank Ocean"),
+    focalX: 42, // green-dyed hair and shower tiles
+    focalY: 30,
+    difficulty: 3,
+    albumAliases: ["Blond"],
+    tint: "#5f8a5b",
+  },
+  {
+    id: "igor",
+    album: "Igor",
+    artist: "Tyler, The Creator",
+    year: 2019,
+    genre: "Hip-Hop",
+    label: "Columbia",
+    hitTrack: "Features 'Earfquake'",
+    imageUrl: itunes("Igor Tyler, The Creator"),
+    focalX: 50, // blond bowl-cut against pink
+    focalY: 28,
+    difficulty: 3,
+    artistAliases: ["Tyler"],
+    tint: "#e7a1b0",
+  },
+  {
+    id: "sos",
+    album: "SOS",
+    artist: "SZA",
+    year: 2022,
+    genre: "R&B",
+    label: "Top Dawg / RCA",
+    hitTrack: "Features the #1 hit 'Kill Bill' and 'Snooze'",
+    imageUrl: itunes("SOS SZA"),
+    focalX: 22, // open blue ocean
+    focalY: 75,
+    difficulty: 3,
+    tint: "#2b6ea8",
+  },
+  {
+    id: "brat",
+    album: "Brat",
+    artist: "Charli XCX",
+    year: 2024,
+    genre: "Electropop",
+    label: "Atlantic",
+    hitTrack: "Features '360', 'Von Dutch' and 'Apple'",
+    imageUrl: itunes("Brat Charli XCX"),
+    focalX: 88, // pure lime-green corner, far from the lettering
+    focalY: 88,
+    difficulty: 2,
+    artistAliases: ["Charli"],
+    tint: "#8ace00",
   },
 ];

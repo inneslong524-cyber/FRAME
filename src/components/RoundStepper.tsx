@@ -5,7 +5,7 @@ import { ROUNDS, toneFor } from "@/lib/game";
 import { spring } from "@/lib/motion";
 import type { RoundRecord } from "@/lib/storage";
 
-export const TONE_BG = { great: "bg-emerald-500", ok: "bg-amber-400", miss: "bg-rose-500" } as const;
+export const TONE_BG = { great: "bg-emerald-500", ok: "bg-amber-400", artist: "bg-sky-400", miss: "bg-rose-500" } as const;
 
 export function RoundStepper({ rounds, active, done }: { rounds: RoundRecord[]; active: number; done: boolean }) {
   return (
@@ -28,7 +28,7 @@ export function RoundStepper({ rounds, active, done }: { rounds: RoundRecord[]; 
             <div key={i} role="listitem" className="relative h-2 flex-1 overflow-hidden rounded-full bg-white/10">
               {finished && (
                 <motion.div
-                  className={`absolute inset-0 origin-left rounded-full ${TONE_BG[toneFor(r.solvedStage)]}`}
+                  className={`absolute inset-0 origin-left rounded-full ${TONE_BG[toneFor(r)]}`}
                   initial={{ scaleX: 0 }}
                   animate={{ scaleX: 1 }}
                   transition={spring}

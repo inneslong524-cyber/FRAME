@@ -1,17 +1,30 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { ArrowRight, Check, X } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Check, Mic2, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import type { Puzzle } from "@/data/puzzles";
+import type { AlbumPuzzle } from "@/data/puzzles";
 import { spring } from "@/lib/motion";
 import type { RoundRecord } from "@/lib/storage";
 
 const AUTO_MS = 4500;
 
 /** Caption + "Next Round →" after a round ends. Auto-advances after a few seconds unless the player taps the card. */
-export function RoundReveal({ puzzle, round, isLast, onNext }: { puzzle: Puzzle; round: RoundRecord; isLast: boolean; onNext: () => void }) {
+export function RoundReveal({
+  puzzle,
+  round,
+  link,
+  isLast,
+  onNext,
+}: {
+  puzzle: AlbumPuzzle;
+  round: RoundRecord;
+  link?: string;
+  isLast: boolean;
+  onNext: () => void;
+}) {
   const won = round.status === "won";
+  const artistOnly = won && round.matchedBy === "artist";
   const [held, setHeld] = useState(false);
 
   useEffect(() => {
@@ -20,6 +33,10 @@ export function RoundReveal({ puzzle, round, isLast, onNext }: { puzzle: Puzzle;
     return () => clearTimeout(t);
   }, [held, onNext]);
 
+  const status = !won ? "Missed" : `${artistOnly ? "Artist named" : "Solved"} on Zoom ${(round.solvedStage ?? 0) + 1}`;
+  const Icon = !won ? X : artistOnly ? Mic2 : Check;
+  const tone = !won ? "bg-rose-500/15 text-rose-400" : artistOnly ? "bg-sky-400/15 text-sky-300" : "bg-emerald-500/15 text-emerald-400";
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 16, filter: "blur(6px)" }}
@@ -27,27 +44,36 @@ export function RoundReveal({ puzzle, round, isLast, onNext }: { puzzle: Puzzle;
       exit={{ opacity: 0, y: -10, filter: "blur(6px)" }}
       transition={spring}
       className="glass flex flex-col gap-4 rounded-[28px] p-5"
-      // tapping the card (not the button) pauses auto-advance so the player can linger
+      // tapping the card (not a button or link) pauses auto-advance so the player can linger
       onPointerDown={(e) => {
-        if (!(e.target as HTMLElement).closest("button")) setHeld(true);
+        if (!(e.target as HTMLElement).closest("button,a")) setHeld(true);
       }}
     >
       <div className="flex items-start gap-3">
-        <div className={`grid size-10 shrink-0 place-items-center rounded-2xl ${won ? "bg-emerald-500/15 text-emerald-400" : "bg-rose-500/15 text-rose-400"}`}>
-          {won ? <Check className="size-5" strokeWidth={2.6} /> : <X className="size-5" strokeWidth={2.6} />}
+        <div className={`grid size-10 shrink-0 place-items-center rounded-2xl ${tone}`}>
+          <Icon className="size-5" strokeWidth={2.6} />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-white/45">
-            {won ? `Solved on Zoom ${(round.solvedStage ?? 0) + 1}` : "Missed"} · {puzzle.kind === "album" ? "Album" : "Film"}
-          </p>
-          <h2 className="mt-0.5 text-balance text-xl font-semibold leading-tight tracking-tight">{puzzle.answer}</h2>
+          <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-white/45">{status}</p>
+          <h2 className="mt-0.5 text-balance text-xl font-semibold leading-tight tracking-tight">{puzzle.album}</h2>
           <p className="text-[14px] text-white/55">
-            {puzzle.creator} · {puzzle.year}
+            {puzzle.artist} · {puzzle.year}
           </p>
+          {link && (
+            <a
+              href={link}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => setHeld(true)}
+              className="mt-1.5 inline-flex items-center gap-1 text-[12px] font-medium text-white/50 transition-colors hover:text-white"
+            >
+              Listen on Apple Music <ArrowUpRight className="size-3" />
+            </a>
+          )}
         </div>
         <div className="text-right">
           <div className={`text-2xl font-semibold tabular-nums tracking-tight ${won ? "text-white" : "text-white/40"}`}>+{round.score}</div>
-          <div className="text-[11px] text-white/40">pts</div>
+          <div className="text-[11px] text-white/40">{artistOnly ? "75% · artist" : "pts"}</div>
         </div>
       </div>
       <motion.button

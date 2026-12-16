@@ -2,7 +2,7 @@
 
 import { motion } from "framer-motion";
 import { Award, Share2 } from "lucide-react";
-import type { Puzzle } from "@/data/puzzles";
+import type { AlbumPuzzle } from "@/data/puzzles";
 import { badgeForTotal, MAX_TOTAL, TOTAL_BUCKETS, toneFor } from "@/lib/game";
 import { spring } from "@/lib/motion";
 import type { RoundRecord } from "@/lib/storage";
@@ -18,7 +18,7 @@ const rise = (delay: number) => ({
 });
 
 interface Props {
-  set: Puzzle[];
+  set: AlbumPuzzle[];
   rounds: RoundRecord[];
   total: number;
   buckets: number[];
@@ -53,17 +53,17 @@ export function Summary({ set, rounds, total, buckets, beat, onShare }: Props) {
           const p = set[i];
           return (
             <motion.li key={p.id} {...rise(0.25 + i * 0.05)} className="flex items-center gap-3 rounded-2xl bg-white/[0.04] p-2 pr-3">
-              <Thumb puzzle={p} className="size-11 shrink-0 rounded-xl" />
+              <Thumb puzzle={p} className="size-11 shrink-0 rounded-md shadow-[0_0_0_1px_rgba(255,255,255,0.1)]" />
               <div className="min-w-0 flex-1">
-                <div className="truncate text-[14px] font-medium">{p.answer}</div>
+                <div className="truncate text-[14px] font-medium">{p.album}</div>
                 <div className="truncate text-[12px] text-white/45">
-                  {p.creator} · {p.year}
+                  {p.artist} · {p.year}
                 </div>
               </div>
-              <span className={`size-2 shrink-0 rounded-full ${TONE_BG[toneFor(r.solvedStage)]}`} />
+              <span className={`size-2 shrink-0 rounded-full ${TONE_BG[toneFor(r)]}`} />
               <div className="w-16 text-right">
                 <div className="text-[14px] font-semibold tabular-nums">{r.score.toLocaleString("en-US")}</div>
-                <div className="text-[10px] text-white/40">{r.solvedStage === null ? "Missed" : `Zoom ${r.solvedStage + 1}`}</div>
+                <div className="text-[10px] text-white/40">{r.solvedStage === null ? "Missed" : `Zoom ${r.solvedStage + 1}${r.matchedBy === "artist" ? " · artist" : ""}`}</div>
               </div>
             </motion.li>
           );
@@ -127,7 +127,7 @@ export function Summary({ set, rounds, total, buckets, beat, onShare }: Props) {
         </div>
       </motion.div>
 
-      <p className="mt-4 text-center text-[11px] leading-snug text-white/25">All placeholder images are public-domain works via Wikimedia Commons.</p>
+      <p className="mt-4 text-center text-[11px] leading-snug text-white/25">Album artwork © the respective artists and labels.</p>
     </motion.section>
   );
 }

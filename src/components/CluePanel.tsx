@@ -1,26 +1,25 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { Calendar, Check, Lock, Sparkles, Tag, UserRound, X, ZoomOut } from "lucide-react";
-import type { Puzzle } from "@/data/puzzles";
-import { initialsOf } from "@/lib/game";
+import { Check, Disc3, Lock, Mic2, Music2, Tag, X, ZoomOut } from "lucide-react";
+import type { AlbumPuzzle } from "@/data/puzzles";
+import { ARTIST_CREDIT, decadeOf } from "@/lib/game";
 import { spring } from "@/lib/motion";
 import type { GuessEntry } from "@/lib/storage";
 
-export function cluesFor(p: Puzzle) {
+export function cluesFor(p: AlbumPuzzle) {
   return [
-    { at: 1, icon: Tag, label: "Category", text: p.category },
-    { at: 2, icon: Calendar, label: "Release year", text: String(p.year) },
-    { at: 3, icon: Sparkles, label: "Trivia", text: p.trivia },
-    { at: 4, icon: UserRound, label: p.kind === "album" ? "Artist initials" : "Director initials", text: initialsOf(p.creator) },
+    { at: 1, icon: Tag, label: "Genre & decade", text: `${decadeOf(p.year)} ${p.genre}` },
+    { at: 2, icon: Disc3, label: "Release year & label", text: `${p.year} · ${p.label}` },
+    { at: 3, icon: Music2, label: "Hit single", text: p.hitTrack },
   ];
 }
 
-export function CluePanel({ puzzle, stage, guesses }: { puzzle: Puzzle; stage: number; guesses: GuessEntry[] }) {
+export function CluePanel({ puzzle, stage, guesses }: { puzzle: AlbumPuzzle; stage: number; guesses: GuessEntry[] }) {
   return (
     <div className="flex flex-col gap-4">
       <section className="glass rounded-[28px] p-5">
-        <h3 className="mb-3 text-[11px] font-medium uppercase tracking-[0.12em] text-white/45">Progressive clues</h3>
+        <h3 className="mb-3 text-[11px] font-medium uppercase tracking-[0.12em] text-white/45">Liner notes</h3>
         <div className="space-y-2">
           {cluesFor(puzzle).map(({ at, icon: Icon, label, text }) => {
             const open = stage >= at;
@@ -56,6 +55,10 @@ export function CluePanel({ puzzle, stage, guesses }: { puzzle: Puzzle; stage: n
             );
           })}
         </div>
+        <p className="mt-3 flex items-start gap-2 text-[12px] leading-snug text-white/40">
+          <Mic2 className="mt-px size-3.5 shrink-0" />
+          Only know the artist? Guess them for {Math.round(ARTIST_CREDIT * 100)}% of the points.
+        </p>
       </section>
 
       <GuessHistory guesses={guesses} />
@@ -65,6 +68,7 @@ export function CluePanel({ puzzle, stage, guesses }: { puzzle: Puzzle; stage: n
 
 const PILL = {
   hit: { cls: "bg-emerald-500/15 text-emerald-300", icon: Check, label: "Correct" },
+  artist: { cls: "bg-sky-400/15 text-sky-300", icon: Mic2, label: "Artist" },
   wrong: { cls: "bg-rose-500/15 text-rose-300", icon: X, label: "Wrong" },
   skip: { cls: "bg-white/10 text-white/50", icon: ZoomOut, label: "Skipped" },
 } as const;
@@ -99,7 +103,7 @@ export function GuessHistory({ guesses }: { guesses: GuessEntry[] }) {
                   </span>
                   <span className={`flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${pill.cls}`}>
                     <Icon className="size-3" strokeWidth={2.6} />
-                    {g.matched ? "Close enough" : pill.label}
+                    {g.result === "hit" && g.matched ? "Close enough" : pill.label}
                   </span>
                 </motion.li>
               );

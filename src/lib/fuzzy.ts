@@ -51,18 +51,36 @@ export const typoAllowance = (len: number) => (len <= 6 ? 1 : 2);
 // Autocomplete
 // ---------------------------------------------------------------------------
 
-export interface SearchIndexEntry extends CatalogEntry {
+export interface Suggestion {
+  type: "album" | "artist";
+  /** what gets submitted as the guess */
+  value: string;
+  /** secondary line: artist for albums, album count for artists */
+  detail: string;
+}
+
+export interface SearchIndexEntry extends Suggestion {
   nTitle: string;
   cTitle: string;
   words: string[];
-  nCreator: string;
+  nArtist: string;
 }
 
+/** One row per album plus one row per distinct artist. */
 export function buildIndex(entries: CatalogEntry[]): SearchIndexEntry[] {
-  return entries.map((e) => {
-    const nTitle = normalize(e.title);
-    return { ...e, nTitle, cTitle: nTitle.replace(/ /g, ""), words: nTitle.split(" "), nCreator: normalize(e.creator) };
-  });
+  const rows: SearchIndexEntry[] = [];
+  const counts = new Map<string, { name: string; n: number }>();
+  for (const e of entries) {
+    const nTitle = normalize(e.album);
+    rows.push({ type: "album", value: e.album, detail: `${e.artist} · ${e.year}`, nTitle, cTitle: nTitle.replace(/ /g, ""), words: nTitle.split(" "), nArtist: normalize(e.artist) });
+    const key = normalize(e.artist);
+    const c = counts.get(key);
+    counts.set(key, { name: c?.name ?? e.artist, n: (c?.n ?? 0) + 1 });
+  }
+  for (const [key, { name, n }] of counts) {
+    rows.push({ type: "artist", value: name, detail: `Artist · ${n} album${n === 1 ? "" : "s"}`, nTitle: key, cTitle: key.replace(/ /g, ""), words: key.split(" "), nArtist: key });
+  }
+  return rows;
 }
 
 const prefixBudget = (len: number) => (len <= 2 ? 0 : len <= 4 ? 1 : len <= 9 ? 2 : 3);
@@ -72,11 +90,12 @@ function scoreTitle(q: string, qc: string, e: SearchIndexEntry): number {
   if (e.nTitle === q || e.cTitle === qc) return 0;
   if (e.nTitle.startsWith(q) || e.cTitle.startsWith(qc)) return 1 + (e.cTitle.length - qc.length) * 0.005;
   if (e.words.some((w) => w.startsWith(q))) return 2;
-  if (e.nTitle.includes(q) || e.cTitle.includes(qc)) return 2.5;
+  if (q.length >= 2 && (e.nTitle.includes(q) || e.cTitle.includes(qc))) return 2.5;
   const qt = q.split(" ");
   if (qt.length > 1 && qt.every((t) => e.words.some((w) => w.startsWith(t)))) return 2.8;
 
-  // Typo-tolerant: whole title, then the same-length prefix (user still typing), then single words.
+  // Typo-tolerant: whole title, then the same-length prefix (still typing), then single words.
+  if (qc.length < 4) return Infinity;
   const whole = editDistance(qc, e.cTitle);
   if (whole <= typoAllowance(e.cTitle.length) + (e.cTitle.length > 14 ? 1 : 0)) return 3 + whole * 0.5;
   const pre = editDistance(qc, e.cTitle.slice(0, qc.length));
@@ -95,11 +114,14 @@ export function search(index: SearchIndexEntry[], query: string, limit = 6): Sea
   const qc = q.replace(/ /g, "");
   return index
     .map((e) => {
-      const creator = e.nCreator.startsWith(q) || e.nCreator.split(" ").some((w) => w.startsWith(q) && q.length >= 3) ? 3.5 : Infinity;
-      return { e, s: Math.min(scoreTitle(q, qc, e), creator) };
+      let s = scoreTitle(q, qc, e);
+      // albums by a matching artist surface just below the artist row itself
+      if (e.type === "album" && s === Infinity && q.length >= 3 && (e.nArtist.startsWith(q) || e.nArtist.split(" ").some((w) => w.startsWith(q)))) s = 3.6;
+      if (e.type === "artist") s -= 0.05; // artist row wins ties, e.g. "Weezer" artist above "Weezer" album
+      return { e, s };
     })
     .filter((r) => r.s !== Infinity)
-    .sort((a, b) => a.s - b.s || a.e.title.length - b.e.title.length)
+    .sort((a, b) => a.s - b.s || a.e.value.length - b.e.value.length)
     .slice(0, limit)
     .map((r) => r.e);
 }
@@ -109,22 +131,30 @@ export function search(index: SearchIndexEntry[], query: string, limit = 6): Sea
 // ---------------------------------------------------------------------------
 
 export interface GuessCheck {
-  correct: boolean;
+  /** "album" = full points, "artist" = partial credit, null = wrong */
+  match: "album" | "artist" | null;
   /** true when accepted only thanks to typo tolerance ("Close enough!") */
   fuzzy: boolean;
 }
 
+function closeTo(g: string, targets: string[], others: Set<string>): "exact" | "fuzzy" | null {
+  const t = targets.map(compact);
+  if (t.includes(g)) return "exact";
+  if (others.has(g)) return null;
+  return t.some((x) => editDistance(g, x) <= typoAllowance(x.length)) ? "fuzzy" : null;
+}
+
 /**
- * Forgiving answer check. Exact match after normalisation wins outright; otherwise
- * up to 1 typo (≤6 chars) or 2 typos (>6 chars) is accepted — unless the guess is
- * itself a *different* real title (so "The Godfather Part II" ≠ "The Godfather").
+ * Forgiving answer check. The album title (or an alias) earns full credit; the artist
+ * earns partial credit. Up to 1 typo (≤6 chars) or 2 typos (>6 chars) are forgiven,
+ * unless the guess is itself a *different* real album/artist from the catalog.
  */
-export function checkGuess(guess: string, answers: string[], otherTitles: Set<string>): GuessCheck {
+export function checkGuess(guess: string, albums: string[], artists: string[], others: Set<string>): GuessCheck {
   const g = compact(guess);
-  if (!g) return { correct: false, fuzzy: false };
-  const targets = answers.map(compact);
-  if (targets.includes(g)) return { correct: true, fuzzy: false };
-  if (otherTitles.has(g)) return { correct: false, fuzzy: false };
-  const ok = targets.some((t) => editDistance(g, t) <= typoAllowance(t.length));
-  return { correct: ok, fuzzy: ok };
+  if (!g) return { match: null, fuzzy: false };
+  const a = closeTo(g, albums, others);
+  if (a) return { match: "album", fuzzy: a === "fuzzy" };
+  const r = closeTo(g, artists, others);
+  if (r) return { match: "artist", fuzzy: r === "fuzzy" };
+  return { match: null, fuzzy: false };
 }

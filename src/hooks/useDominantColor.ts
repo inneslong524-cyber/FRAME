@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { Puzzle } from "@/data/puzzles";
-import { tintFor } from "@/lib/images";
+import type { AlbumPuzzle } from "@/data/puzzles";
+import { tintFor } from "@/lib/artwork";
 
 /**
  * Samples the image's dominant colour on a tiny canvas. Needs the host to send CORS
@@ -10,7 +10,7 @@ import { tintFor } from "@/lib/images";
  * puzzle's `tint` instead. The visible <img> never uses crossOrigin, so a host
  * without CORS can't break the puzzle image itself.
  */
-export function useDominantColor(puzzle: Puzzle): string {
+export function useDominantColor(puzzle: AlbumPuzzle, url?: string): string {
   const [sampled, setSampled] = useState<{ id: string; color: string } | null>(null);
 
   useEffect(() => {
@@ -40,12 +40,12 @@ export function useDominantColor(puzzle: Puzzle): string {
         /* tainted canvas: keep the tint */
       }
     };
-    img.src = puzzle.image;
+    if (url && !url.startsWith("data:")) img.src = url;
     return () => {
       cancelled = true;
       img.onload = null;
     };
-  }, [puzzle.id, puzzle.image]);
+  }, [puzzle.id, url]);
 
   return sampled?.id === puzzle.id ? sampled.color : tintFor(puzzle);
 }

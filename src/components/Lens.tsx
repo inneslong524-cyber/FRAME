@@ -1,84 +1,82 @@
 "use client";
 
 import { motion, useAnimate, AnimatePresence } from "framer-motion";
-import { useEffect, useMemo, useState } from "react";
-import type { Puzzle } from "@/data/puzzles";
-import { sourcesFor } from "@/lib/images";
+import { useEffect, useState } from "react";
+import type { AlbumPuzzle } from "@/data/puzzles";
+import type { ArtworkState } from "@/hooks/useArtwork";
 import { lensSpring, spring } from "@/lib/motion";
 
 interface Props {
-  puzzle: Puzzle;
+  puzzle: AlbumPuzzle;
+  art: ArtworkState;
   scale: number;
   revealed: boolean;
 }
 
-export function Lens({ puzzle, scale, revealed }: Props) {
-  const sources = useMemo(() => sourcesFor(puzzle), [puzzle]);
-  const [srcIndex, setSrcIndex] = useState(0);
-  const [loaded, setLoaded] = useState(false);
-  const [aspect, setAspect] = useState(1);
+/** Square 1:1 album sleeve with edge lighting; the record slides out on reveal. */
+export function Lens({ puzzle, art, scale, revealed }: Props) {
+  const [failed, setFailed] = useState<Set<string>>(new Set());
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
   const [scope, animate] = useAnimate();
+
+  const src = art.sources.find((s) => !failed.has(s));
+  const loaded = !!src && loadedSrc === src;
 
   // Each pull-back gets a short focus-hunt blur, like a real lens racking focus.
   useEffect(() => {
     if (!scope.current) return;
-    animate(scope.current, { filter: ["blur(7px)", "blur(0px)"] }, { duration: 0.55, ease: [0.22, 1, 0.36, 1] });
+    animate(scope.current, { filter: ["blur(6px)", "blur(0px)"] }, { duration: 0.5, ease: [0.22, 1, 0.36, 1] });
   }, [scale, animate, scope]);
 
   return (
-    <motion.div
-      layout
-      transition={spring}
-      className="relative mx-auto overflow-hidden rounded-[28px] bg-white/[0.03] ring-1 ring-white/10 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.8)]"
-      style={{ aspectRatio: aspect, width: `min(100%, calc(var(--lens-h) * ${aspect}))` }}
-      onContextMenu={(e) => e.preventDefault()}
-    >
-      <motion.img
-        ref={scope}
-        key={sources[srcIndex]}
-        src={sources[srcIndex]}
-        alt={revealed ? `${puzzle.answer} — ${puzzle.creator}` : "Today's mystery frame"}
-        draggable={false}
-        referrerPolicy="no-referrer"
-        onLoad={(e) => {
-          const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
-          if (w && h) setAspect(Math.min(1.85, Math.max(0.62, w / h)));
-          setLoaded(true);
-        }}
-        onError={() => setSrcIndex((i) => Math.min(i + 1, sources.length - 1))}
-        className="absolute inset-0 size-full select-none object-cover"
-        style={{ transformOrigin: `${puzzle.focalX}% ${puzzle.focalY}%` }}
-        initial={{ scale, opacity: 0 }}
-        animate={{ scale, opacity: loaded ? 1 : 0 }}
-        transition={{ scale: lensSpring, opacity: { duration: 0.4 } }}
-      />
-
-      {/* loading shimmer */}
-      <AnimatePresence>
-        {!loaded && (
-          <motion.div
-            className="absolute inset-0 shimmer"
-            initial={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={spring}
-          />
-        )}
-      </AnimatePresence>
-
-      {/* viewfinder chrome */}
+    <div className="relative mx-auto w-full" style={{ maxWidth: "var(--lens-h)" }}>
+      {/* the record, tucked behind the sleeve until the reveal */}
       <motion.div
         aria-hidden
-        className="pointer-events-none absolute inset-0"
+        className="vinyl absolute inset-[3%] rounded-full"
         initial={false}
-        animate={{ opacity: revealed ? 0 : 1 }}
-        transition={spring}
+        animate={{ x: revealed ? "16%" : "0%", rotate: revealed ? 40 : 0, opacity: revealed ? 1 : 0 }}
+        transition={{ ...spring, opacity: { duration: 0.2 } }}
+      />
+
+      <div
+        className="sleeve relative aspect-square w-full overflow-hidden rounded-[14px] bg-[#141416]"
+        onContextMenu={(e) => e.preventDefault()}
       >
-        <div className="absolute inset-0 shadow-[inset_0_0_120px_rgba(0,0,0,0.55)]" />
-        {["left-4 top-4 border-l border-t", "right-4 top-4 border-r border-t", "left-4 bottom-4 border-l border-b", "right-4 bottom-4 border-r border-b"].map((c) => (
-          <span key={c} className={`absolute size-5 rounded-[3px] border-white/50 ${c}`} />
-        ))}
-        <span className="absolute left-1/2 top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/40" />
-      </motion.div>
-    </motion.div>
+        {src && (
+          <motion.img
+            ref={scope}
+            key={src}
+            src={src}
+            alt={revealed ? `${puzzle.album} by ${puzzle.artist}` : "Today's mystery album cover"}
+            draggable={false}
+            referrerPolicy="no-referrer"
+            onLoad={() => setLoadedSrc(src)}
+            onError={() => setFailed((f) => new Set(f).add(src))}
+            className="absolute inset-0 size-full select-none object-cover"
+            style={{ transformOrigin: `${puzzle.focalX}% ${puzzle.focalY}%` }}
+            initial={{ scale, opacity: 0 }}
+            animate={{ scale, opacity: loaded ? 1 : 0 }}
+            transition={{ scale: lensSpring, opacity: { duration: 0.4 } }}
+          />
+        )}
+
+        <AnimatePresence>
+          {!loaded && <motion.div className="shimmer absolute inset-0" initial={{ opacity: 1 }} exit={{ opacity: 0 }} transition={spring} />}
+        </AnimatePresence>
+
+        {/* sleeve edge lighting + subtle print texture */}
+        <div aria-hidden className="sleeve-light pointer-events-none absolute inset-0" />
+
+        {/* viewfinder chrome while playing */}
+        <motion.div aria-hidden className="pointer-events-none absolute inset-0" initial={false} animate={{ opacity: revealed ? 0 : 1 }} transition={spring}>
+          <div className="absolute inset-0 shadow-[inset_0_0_100px_rgba(0,0,0,0.5)]" />
+          {["left-4 top-4 border-l border-t", "right-4 top-4 border-r border-t", "left-4 bottom-4 border-l border-b", "right-4 bottom-4 border-r border-b"].map((c) => (
+            <span key={c} className={`absolute size-5 rounded-[3px] border-white/50 ${c}`} />
+          ))}
+          <span className="absolute left-1/2 top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/40" />
+        </motion.div>
+      </div>
+    </div>
   );
 }

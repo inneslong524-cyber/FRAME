@@ -1,12 +1,12 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import type { Puzzle } from "@/data/puzzles";
+import type { AlbumPuzzle } from "@/data/puzzles";
 import { spring } from "@/lib/motion";
 import { cluesFor } from "./CluePanel";
 
 /** Compact clue chips for the single-column (mobile) layout. */
-export function Hints({ puzzle, stage }: { puzzle: Puzzle; stage: number }) {
+export function Hints({ puzzle, stage }: { puzzle: AlbumPuzzle; stage: number }) {
   const hints = cluesFor(puzzle).filter((h) => stage >= h.at);
   return (
     <div className="flex min-h-[34px] flex-wrap justify-center gap-2">
@@ -19,7 +19,7 @@ export function Hints({ puzzle, stage }: { puzzle: Puzzle; stage: number }) {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0, transition: { duration: 0.1 } }}
           >
-            Name this album or film. Clues unlock as the lens pulls back.
+            Name the album (or just the artist). Clues unlock as the lens pulls back.
           </motion.p>
         )}
         {hints.map(({ at, icon: Icon, text }) => (

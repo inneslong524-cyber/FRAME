@@ -90,7 +90,7 @@ export function Telemetry({
     <div className="flex flex-col gap-4">
       <Panel title="Today's run">
         <div className="mb-4 flex items-baseline gap-1.5">
-          <AnimatedNumber value={total} className="text-[40px] font-semibold leading-none tracking-[-0.04em] tabular-nums" />
+          <AnimatedNumber roll value={total} className="text-[40px] font-semibold leading-none tracking-[-0.04em] tabular-nums" />
           <span className="text-sm text-white/40">/ {MAX_TOTAL.toLocaleString("en-US")}</span>
         </div>
         <ul className="space-y-1">

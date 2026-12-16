@@ -4,10 +4,11 @@ import { motion } from "framer-motion";
 import { ROUNDS, toneFor } from "@/lib/game";
 import { spring } from "@/lib/motion";
 import type { RoundRecord } from "@/lib/storage";
+import { AnimatedNumber } from "./AnimatedNumber";
 
 export const TONE_BG = { great: "bg-emerald-500", ok: "bg-amber-400", artist: "bg-sky-400", miss: "bg-rose-500" } as const;
 
-export function RoundStepper({ rounds, active, done }: { rounds: RoundRecord[]; active: number; done: boolean }) {
+export function RoundStepper({ rounds, active, done, total }: { rounds: RoundRecord[]; active: number; done: boolean; total: number }) {
   return (
     <div className="flex items-center gap-3">
       <span className="shrink-0 text-[13px] font-medium tabular-nums text-white/60">
@@ -47,6 +48,9 @@ export function RoundStepper({ rounds, active, done }: { rounds: RoundRecord[]; 
           );
         })}
       </div>
+      <span className="shrink-0 text-[13px] tabular-nums text-white/45 lg:hidden">
+        <AnimatedNumber roll value={total} className="font-semibold text-white" />
+      </span>
     </div>
   );
 }

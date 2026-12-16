@@ -1,8 +1,8 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { BarChart3, CircleHelp, Flame } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { BarChart3, CircleHelp, Flame, Volume2, VolumeX } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { AlbumPuzzle } from "@/data/puzzles";
 import { useToday } from "@/hooks/useClock";
 import { useArtwork } from "@/hooks/useArtwork";
@@ -33,13 +33,14 @@ import { Countdown } from "./Countdown";
 import { GuessBar } from "./GuessBar";
 import { HelpSheet } from "./HelpSheet";
 import { Hints } from "./Hints";
-import { Lens } from "./Lens";
+import { Lens, type Celebration } from "./Lens";
 import { RoundReveal } from "./RoundReveal";
 import { RoundStepper } from "./RoundStepper";
 import { StatsSheet } from "./StatsSheet";
 import { Summary } from "./Summary";
 import { Telemetry } from "./Telemetry";
 import { Toast, type ToastMsg } from "./Toast";
+import { hapticWin, isMuted, setMuted, sound, subscribeMuted } from "@/utils/sound";
 
 function IconButton({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
   return (
@@ -71,6 +72,7 @@ function Header({ number, onHelp, onStats }: { number?: number; onHelp: () => vo
         </AnimatePresence>
       </div>
       <nav className="flex gap-2">
+        <MuteButton />
         <IconButton label="How to play" onClick={onHelp}>
           <CircleHelp className="size-[18px]" />
         </IconButton>
@@ -79,6 +81,26 @@ function Header({ number, onHelp, onStats }: { number?: number; onHelp: () => vo
         </IconButton>
       </nav>
     </header>
+  );
+}
+
+function MuteButton() {
+  const muted = useSyncExternalStore(subscribeMuted, isMuted, () => false);
+  return (
+    <IconButton label={muted ? "Unmute sounds" : "Mute sounds"} onClick={() => setMuted(!muted)}>
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.span
+          key={muted ? "off" : "on"}
+          initial={{ opacity: 0, scale: 0.6, rotate: -20 }}
+          animate={{ opacity: 1, scale: 1, rotate: 0 }}
+          exit={{ opacity: 0, scale: 0.6, rotate: 20 }}
+          transition={spring}
+          className="grid place-items-center"
+        >
+          {muted ? <VolumeX className="size-[18px]" /> : <Volume2 className="size-[18px]" />}
+        </motion.span>
+      </AnimatePresence>
+    </IconButton>
   );
 }
 
@@ -144,6 +166,8 @@ function Run({ date, record, stats, onUpdate }: { date: string; record?: DayReco
   // true only when the final round ended in this session, so its reveal shows before the summary
   const [finalReveal, setFinalReveal] = useState(false);
   const [shakeKey, setShakeKey] = useState(0);
+  // one-shot win effects for the round just solved in this session (not replayed on reload)
+  const [celebration, setCelebration] = useState<(Celebration & { round: number }) | null>(null);
   const [toast, setToast] = useState<ToastMsg | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -197,6 +221,8 @@ function Run({ date, record, stats, onUpdate }: { date: string; record?: DayReco
     const res = checkGuess(title, albums, artists, others);
     if (!res.match) {
       setShakeKey((k) => k + 1);
+      sound.wrong();
+      if (round.marks.length < MAX_STAGES - 1) setTimeout(() => sound.shutter(), 140);
       commitRound("wrong", { text: title, result: "wrong" });
       return;
     }
@@ -205,7 +231,11 @@ function Run({ date, record, stats, onUpdate }: { date: string; record?: DayReco
       res.fuzzy = true;
     }
     const name = res.match === "album" ? puzzle.album : puzzle.artist;
-    const pts = pointsFor(round.marks.length, res.match);
+    const stageNow = round.marks.length;
+    const pts = pointsFor(stageNow, res.match);
+    sound.win(stageNow);
+    hapticWin();
+    setCelebration({ key: Date.now(), stage: stageNow, points: pts, round: day.active });
     if (res.match === "artist") {
       showToast(`${res.fuzzy ? "Close enough! " : ""}Right artist: ${puzzle.artist} · +${pts} (75%)`, "close");
     } else if (res.fuzzy) {
@@ -274,7 +304,7 @@ function Run({ date, record, stats, onUpdate }: { date: string; record?: DayReco
 
       {/* Centre stage */}
       <main className="flex flex-1 flex-col gap-4">
-        <RoundStepper rounds={day.rounds} active={day.active} done={showSummary} />
+        <RoundStepper rounds={day.rounds} active={day.active} done={showSummary} total={day.total} />
 
         <AnimatePresence mode="wait" initial={false}>
           {showSummary ? (
@@ -289,7 +319,14 @@ function Run({ date, record, stats, onUpdate }: { date: string; record?: DayReco
                 animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
                 transition={spring}
               >
-                <Lens puzzle={puzzle} art={art} scale={scale} revealed={roundOver} />
+                <Lens
+                  puzzle={puzzle}
+                  art={art}
+                  scale={scale}
+                  revealed={roundOver}
+                  won={round.status === "won"}
+                  celebration={celebration?.round === day.active ? celebration : null}
+                />
               </motion.div>
 
               <AnimatePresence mode="popLayout" initial={false}>
@@ -315,7 +352,13 @@ function Run({ date, record, stats, onUpdate }: { date: string; record?: DayReco
                         ))}
                       </div>
                     )}
-                    <GuessBar onGuess={onGuess} onSkip={() => commitRound("skip", { text: "", result: "skip" })} isLastStage={stage === MAX_STAGES - 1} shakeKey={shakeKey} />
+                    <GuessBar
+                      onGuess={onGuess}
+                      onSkip={() => {
+                        if (stage < MAX_STAGES - 1) sound.shutter();
+                        else sound.wrong();
+                        commitRound("skip", { text: "", result: "skip" });
+                      }} isLastStage={stage === MAX_STAGES - 1} shakeKey={shakeKey} />
                   </motion.div>
                 )}
               </AnimatePresence>

@@ -4,10 +4,18 @@ import { motion } from "framer-motion";
 import { ArrowRight, ArrowUpRight, Check, Mic2, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { AlbumPuzzle } from "@/data/puzzles";
+import { rankFor } from "@/lib/game";
 import { spring } from "@/lib/motion";
 import type { RoundRecord } from "@/lib/storage";
 
 const AUTO_MS = 4500;
+
+const RANK_STYLE = {
+  gold: "bg-[#F5C451]/12 ring-[#F5C451]/40",
+  emerald: "bg-emerald-500/12 text-emerald-300 ring-emerald-400/40",
+  blue: "bg-[#3B82F6]/15 text-[#8AB4FF] ring-[#3B82F6]/45",
+  silver: "bg-white/10 text-white/80 ring-white/25",
+} as const;
 
 /** Caption + "Next Round →" after a round ends. Auto-advances after a few seconds unless the player taps the card. */
 export function RoundReveal({
@@ -54,6 +62,16 @@ export function RoundReveal({
           <Icon className="size-5" strokeWidth={2.6} />
         </div>
         <div className="min-w-0 flex-1">
+          {won && (
+            <motion.div
+              initial={{ opacity: 0, scale: 0.6, y: 6 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              transition={{ type: "spring", stiffness: 420, damping: 18, delay: 0.15 }}
+              className={`mb-2 inline-flex rounded-full px-2.5 py-1 text-[10.5px] font-bold tracking-[0.14em] ring-1 ${RANK_STYLE[rankFor(round.solvedStage ?? 4).tone]}`}
+            >
+              <span className={rankFor(round.solvedStage ?? 4).tone === "gold" ? "shimmer-gold" : undefined}>{rankFor(round.solvedStage ?? 4).title}</span>
+            </motion.div>
+          )}
           <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-white/45">{status}</p>
           <h2 className="mt-0.5 text-balance text-xl font-semibold leading-tight tracking-tight">{puzzle.album}</h2>
           <p className="text-[14px] text-white/55">
@@ -72,7 +90,7 @@ export function RoundReveal({
           )}
         </div>
         <div className="text-right">
-          <div className={`text-2xl font-semibold tabular-nums tracking-tight ${won ? "text-white" : "text-white/40"}`}>+{round.score}</div>
+          <div className={`text-2xl font-semibold tabular-nums tracking-tight ${won ? "text-white" : "text-white/40"}`}>+{round.score.toLocaleString("en-US")}</div>
           <div className="text-[11px] text-white/40">{artistOnly ? "75% · artist" : "pts"}</div>
         </div>
       </div>

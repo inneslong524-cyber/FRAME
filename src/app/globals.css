@@ -60,25 +60,42 @@ body {
   }
   .vinyl {
     background:
-      radial-gradient(circle, #e8e2d4 0 9%, #c9b98f 9% 16%, #111 16.5% 17.5%, transparent 18%),
-      repeating-radial-gradient(circle, #0d0d0e 0 1.2px, #1b1b1d 1.6px 2.6px),
+      radial-gradient(circle, transparent 0 17%, #111 17.5% 18.5%, transparent 19%),
+      repeating-radial-gradient(circle, #0c0c0d 0 1.1px, #1c1c1f 1.5px 2.5px),
       #111;
     box-shadow:
-      0 0 0 1px rgba(255, 255, 255, 0.06),
+      0 0 0 1px rgba(255, 255, 255, 0.07),
       0 30px 60px -20px rgba(0, 0, 0, 0.9),
       inset 0 0 40px rgba(255, 255, 255, 0.05);
   }
-  .vinyl::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    background: conic-gradient(from 30deg, transparent 0 10%, rgba(255, 255, 255, 0.09) 14%, transparent 20% 60%, rgba(255, 255, 255, 0.07) 64%, transparent 70%);
+  /* glossy highlight that sweeps as the record spins */
+  .vinyl-sheen {
+    background: conic-gradient(from 30deg, transparent 0 8%, rgba(255, 255, 255, 0.16) 13%, transparent 19% 58%, rgba(255, 255, 255, 0.11) 63%, transparent 69%);
+    -webkit-mask: radial-gradient(circle, transparent 0 18%, #000 19%);
+    mask: radial-gradient(circle, transparent 0 18%, #000 19%);
+  }
+  /* gold shimmer text for the top rank */
+  .shimmer-gold {
+    background: linear-gradient(100deg, #d79b2b 20%, #fff3c4 40%, #f5c451 50%, #d79b2b 70%);
+    background-size: 220% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: gold-sweep 2.2s linear infinite;
   }
   .shimmer {
     background: linear-gradient(110deg, rgba(255, 255, 255, 0.03) 30%, rgba(255, 255, 255, 0.08) 50%, rgba(255, 255, 255, 0.03) 70%);
     background-size: 200% 100%;
     animation: shimmer 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes gold-sweep {
+  from {
+    background-position: 120% 0;
+  }
+  to {
+    background-position: -120% 0;
   }
 }
 
@@ -112,22 +129,31 @@ body {
   }
   .vinyl {
     background:
-      radial-gradient(circle, #e8e2d4 0 9%, #c9b98f 9% 16%, #111 16.5% 17.5%, transparent 18%),
-      repeating-radial-gradient(circle, #0d0d0e 0 1.2px, #1b1b1d 1.6px 2.6px),
+      radial-gradient(circle, transparent 0 17%, #111 17.5% 18.5%, transparent 19%),
+      repeating-radial-gradient(circle, #0c0c0d 0 1.1px, #1c1c1f 1.5px 2.5px),
       #111;
     box-shadow:
-      0 0 0 1px rgba(255, 255, 255, 0.06),
+      0 0 0 1px rgba(255, 255, 255, 0.07),
       0 30px 60px -20px rgba(0, 0, 0, 0.9),
       inset 0 0 40px rgba(255, 255, 255, 0.05);
   }
-  .vinyl::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    background: conic-gradient(from 30deg, transparent 0 10%, rgba(255, 255, 255, 0.09) 14%, transparent 20% 60%, rgba(255, 255, 255, 0.07) 64%, transparent 70%);
+  /* glossy highlight that sweeps as the record spins */
+  .vinyl-sheen {
+    background: conic-gradient(from 30deg, transparent 0 8%, rgba(255, 255, 255, 0.16) 13%, transparent 19% 58%, rgba(255, 255, 255, 0.11) 63%, transparent 69%);
+    -webkit-mask: radial-gradient(circle, transparent 0 18%, #000 19%);
+    mask: radial-gradient(circle, transparent 0 18%, #000 19%);
   }
-  .shimmer {
+  /* gold shimmer text for the top rank */
+  .shimmer-gold {
+    background: linear-gradient(100deg, #d79b2b 20%, #fff3c4 40%, #f5c451 50%, #d79b2b 70%);
+    background-size: 220% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: gold-sweep 2.2s linear infinite;
+  }
+  .shimmer,
+  .shimmer-gold {
     animation: none;
   }
 }

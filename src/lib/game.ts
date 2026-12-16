@@ -102,6 +102,18 @@ export function badgeForTotal(total: number, solved: number): Badge {
   return { title, subtitle: `${solved} of ${ROUNDS} covers named` };
 }
 
+/** Hype callout shown above a solved album, by zoom stage. */
+export interface Rank {
+  title: string;
+  tone: "gold" | "emerald" | "blue" | "silver";
+}
+export function rankFor(stage: number): Rank {
+  if (stage <= 0) return { title: "GODLIKE • EAGLE EYE", tone: "gold" };
+  if (stage === 1) return { title: "SHARP • FIRST LISTEN", tone: "emerald" };
+  if (stage === 2) return { title: "CLEAN • SOLID PULL", tone: "blue" };
+  return { title: "CLUTCH • JUST IN TIME", tone: "silver" };
+}
+
 /** Round outcome tone used by the stepper, share grid and breakdowns. */
 export type Tone = "great" | "ok" | "artist" | "miss";
 export function toneFor(r: { solvedStage: number | null; matchedBy?: "album" | "artist" }): Tone {

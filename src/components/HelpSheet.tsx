@@ -23,9 +23,8 @@ export function HelpSheet({ open, onClose }: { open: boolean; onClose: () => voi
         ))}
       </ul>
       <p className="mt-4 text-[13px] leading-relaxed text-white/45">
-        You have 30 seconds per cover; when the clock hits zero the round ends with 0 points. A wrong guess or a skip pulls the lens
-        back one step. Small typos are forgiven. Your total time is the tie-breaker. Everyone gets the same 5 covers, and a new set
-        drops at midnight UTC.
+        A wrong guess or a skip pulls the lens back one step. Small typos are forgiven. Everyone gets the same 5 covers, and a new
+        set drops at midnight UTC.
       </p>
     </Sheet>
   );

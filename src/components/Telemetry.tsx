@@ -4,9 +4,9 @@ import { motion, useSpring, useTransform } from "framer-motion";
 import { useEffect } from "react";
 import { Disc3, Flame, Mic2, Trophy } from "lucide-react";
 import type { AlbumPuzzle } from "@/data/puzzles";
-import { formatTime, MAX_TOTAL, ROUNDS, STAGES, TIER_NAMES, toneFor } from "@/lib/game";
+import { MAX_TOTAL, ROUNDS, STAGES, TIER_NAMES, toneFor } from "@/lib/game";
 import { spring } from "@/lib/motion";
-import { totalTime, type RoundRecord } from "@/lib/storage";
+import type { RoundRecord } from "@/lib/storage";
 import { AnimatedNumber } from "./AnimatedNumber";
 
 const TONE_TEXT = { great: "text-emerald-400", ok: "text-amber-300", artist: "text-sky-300", miss: "text-rose-400" } as const;
@@ -92,7 +92,6 @@ export function Telemetry({
         <div className="mb-4 flex items-baseline gap-1.5">
           <AnimatedNumber roll value={total} className="text-[40px] font-semibold leading-none tracking-[-0.04em] tabular-nums" />
           <span className="text-sm text-white/40">/ {MAX_TOTAL.toLocaleString("en-US")}</span>
-          {totalTime(rounds) > 0 && <span className="ml-auto text-[12px] tabular-nums text-white/45">⏱ {formatTime(totalTime(rounds))}</span>}
         </div>
         <ul className="space-y-1">
           {Array.from({ length: ROUNDS }, (_, i) => {

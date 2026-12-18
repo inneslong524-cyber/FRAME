@@ -1,9 +1,8 @@
-# FRAME — Daily Album Cover Challenge
+# Groovle — Daily Album Cover Challenge
 
 Five album covers a day, getting harder each round (mainstream classic → cult classic). Each starts as a 4.2×
 close-up; every wrong guess or skip pulls the lens back (4.2× → 2.8× → 1.9× → 1.35× → 1.08× → full sleeve).
-Name the album title (artist names don't count) for up to 1,000 points a round, 5,000 a day. Each round has a
-30-second clock; total time is the tie-breaker on the results and share card.
+Name the album title (artist names don't count) for up to 1,000 points a round, 5,000 a day.
 
 ```bash
 npm install
@@ -24,14 +23,19 @@ Everything lives in **`src/data/puzzles.ts`** — the comment block at the top w
 - Optional `albumAliases` (alternative spellings, also offered in autocomplete), `tint` (fallback colour), `date` (pin to a day).
 
 Each day takes one album per tier, Round 1 = tier 1 … Round 5 = tier 5 (`puzzlesForDate` in `src/lib/game.ts`).
-Each tier cycles through its albums in a seeded order, so nothing repeats until the tier has been used up. Every album
-must also be in **`src/data/catalog.ts`** (the 367-album autocomplete list, which searches album titles only).
+**An album is never shown twice:** each tier is a queue in file order, and each day takes the next unused album of
+every tier. Always add new albums at the **end** of `puzzles.ts` so days already scheduled don't change. With the
+current 192 albums the schedule runs until **2027-01-20** (the tier-1 queue runs out first); `npm run dev` logs the
+date. If the albums run out, the game shows "New covers are on the way" instead of repeating one.
+
+Puzzle albums are added to autocomplete automatically; `src/data/catalog.ts` holds extra titles (so players can
+make wrong guesses that look real). Autocomplete searches album titles only.
 
 ## How it works
 
 | Piece | File |
 | --- | --- |
-| Daily set (difficulty tiers), zoom curve, scoring, round clock, simulated crowd, share text | `src/lib/game.ts` |
+| Daily set (difficulty tiers), zoom curve, scoring, leaderboard maths, share text | `src/lib/game.ts` |
 | Cover lookup (iTunes) + generated fallback sleeve | `src/lib/artwork.ts`, `src/hooks/useArtwork.ts` |
 | Normalisation, typo-tolerant answer check, autocomplete ranking | `src/lib/fuzzy.ts` |
 | localStorage (per-day run, rounds, guesses), streaks, 7-day tracker | `src/lib/storage.ts` |
@@ -48,13 +52,16 @@ missing, extra or swapped letter each count as one), and a "Spelling corrected �
 3 characters or fewer ("21", "AM") and number titles ("1989") must be exact. A guess that is itself a different real
 album or an artist name (e.g. "Revolver" for Abbey Road, or "Nirvana" for Nevermind) never counts.
 
-**Round clock:** 30 seconds per round, shown as a ring around the aperture (amber under 10s, pulsing red under 5s, with
-a tick each of the last 5 seconds). It starts when you tap Start in Round 1, and about 0.7s after each later cover
-loads; it is stopped during reveals. It runs on the wall clock, so reloading the page doesn't reset it. At 0:00 the
-round ends with 0 points and the cover is revealed.
+**How you compare (real leaderboard):** when a player finishes, the game posts which zoom each round was solved on
+to `POST /api/results` (`src/app/api/results/route.ts`). The server works out the total itself, counts each anonymous
+browser ID once per day, and `GET /api/results?date=…` returns the day's score distribution. The results screen shows
+the real buckets, your percentile and your position, and refreshes when you come back to the tab.
 
-**How you compare:** simulated with seeded randomness per date (4,000 virtual players whose skill carries across rounds),
-so everyone sees the same numbers. Replace `crowdTotals()` with an API call once you have a backend.
+Storage (`src/lib/server/results-store.ts`):
+- **Local / your own server:** nothing to set up. Results go to `.data/results.json` (git-ignored).
+- **Vercel or any serverless host:** add Upstash Redis (Vercel dashboard → Storage → Upstash), which sets
+  `KV_REST_API_URL` / `KV_REST_API_TOKEN`; `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` also work.
+  Without it the API returns 503 and the results screen says the leaderboard is unavailable, rather than faking data.
 
 All motion uses one spring (`stiffness: 300, damping: 30`) from `src/lib/motion.ts`, and respects reduced-motion settings.
 Album artwork is © the respective artists and labels; check the iTunes Search API terms before a public launch.

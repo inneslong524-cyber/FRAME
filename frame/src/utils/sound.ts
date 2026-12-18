@@ -1,5 +1,5 @@
 /**
- * FRAME sound kit — tiny, zero-dependency Web Audio synth. No audio files.
+ * Groovle sound kit — tiny, zero-dependency Web Audio synth. No audio files.
  *
  *   sound.shutter()      crisp mechanical lens click (each zoom-out)
  *   sound.timerTick()    soft low pulse (for countdown warnings)

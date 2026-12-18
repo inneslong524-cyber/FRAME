@@ -69,7 +69,7 @@ export function StatsSheet({ open, onClose, stats }: { open: boolean; onClose: (
 
       <div className="mt-6 flex items-center justify-between rounded-2xl bg-white/[0.06] p-4 ring-1 ring-white/10">
         <div>
-          <div className="text-xs text-white/50">Next FRAME in</div>
+          <div className="text-xs text-white/50">Next Groovle in</div>
           <div className="text-[11px] text-white/30">Resets at midnight UTC</div>
         </div>
         <Countdown className="text-2xl font-semibold tracking-tight" />

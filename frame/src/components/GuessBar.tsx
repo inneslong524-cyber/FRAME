@@ -9,8 +9,9 @@ import { buildIndex, search } from "@/lib/fuzzy";
 import { spring } from "@/lib/motion";
 
 // Album titles only, plus each puzzle's alternative spellings (e.g. "MBDTF").
+// Puzzle albums are always included, so a new album never needs adding in two places.
 const index = buildIndex(
-  catalog,
+  [...catalog, ...puzzles],
   Object.fromEntries(puzzles.flatMap((p) => (p.albumAliases ?? []).map((a) => [a, p.album]))),
 );
 

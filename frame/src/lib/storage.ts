@@ -7,7 +7,7 @@ const LEGACY_KEY = "frame:v1";
 export interface GuessEntry {
   text: string;
   /** "artist" only appears in saves from before guesses became album-only */
-  result: "wrong" | "hit" | "artist" | "skip" | "timeout";
+  result: "wrong" | "hit" | "artist" | "skip";
   matched?: string; // set when a typo was forgiven
 }
 
@@ -20,11 +20,6 @@ export interface RoundRecord {
   solvedStage: number | null;
   /** how the round was won ("artist" only in saves from before album-only guessing) */
   matchedBy?: "album" | "artist";
-  /** epoch ms when the 30-second clock started (wall clock, so a reload doesn't reset it) */
-  startedAt?: number;
-  /** clock time used when the round ended */
-  timeMs?: number;
-  timedOut?: boolean;
 }
 
 export interface DayRecord {
@@ -34,10 +29,24 @@ export interface DayRecord {
   active: number;
   status: "playing" | "done";
   total: number;
+  /** true once this run has been sent to the shared leaderboard */
+  submitted?: boolean;
 }
 
-/** Sum of the finished rounds' clock times: the tie-breaker shown with the total score. */
-export const totalTime = (rounds: RoundRecord[]) => rounds.reduce((a, r) => a + (r.timeMs ?? 0), 0);
+const PLAYER_KEY = "frame:player";
+
+/** Anonymous random ID for this browser, so the leaderboard counts each player once a day. */
+export function playerId(): string {
+  try {
+    const existing = window.localStorage.getItem(PLAYER_KEY);
+    if (existing) return existing;
+    const id = crypto.randomUUID();
+    window.localStorage.setItem(PLAYER_KEY, id);
+    return id;
+  } catch {
+    return crypto.randomUUID();
+  }
+}
 
 export interface SaveData {
   days: Record<string, DayRecord>;

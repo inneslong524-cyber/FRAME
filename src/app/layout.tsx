@@ -6,10 +6,10 @@ import "./globals.css";
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "FRAME — Daily Album Cover Challenge",
+  title: "Groovle — Daily Album Cover Challenge",
   description: "Five iconic album covers a day. Start at a tight close-up, pull back the lens, and name the album in as few zooms as you can.",
   openGraph: {
-    title: "FRAME",
+    title: "Groovle",
     description: "Name today's album covers from a close-up. 🎵",
   },
 };

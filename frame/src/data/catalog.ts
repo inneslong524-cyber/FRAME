@@ -1,7 +1,7 @@
 /**
  * Autocomplete catalog — 367 iconic albums across Pop, Rock, Hip-Hop, Indie, R&B,
- * Electronic and Classics. Add rows freely. Every puzzle in puzzles.ts must appear here
- * (a dev-mode console warning tells you if one is missing).
+ * Electronic and Classics. Add rows freely. Puzzle albums from puzzles.ts are always
+ * included in autocomplete too, so they don't need adding here.
  *
  * Autocomplete searches album titles only (artist names never match), so players have to
  * know the album itself.

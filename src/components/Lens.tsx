@@ -71,7 +71,7 @@ export function Lens({ puzzle, art, scale, revealed, won, celebration }: Props) 
               className="absolute left-1/2 top-1/2 grid size-[34%] -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full"
               style={{ background: `radial-gradient(circle, #0A0A0B 0 6%, ${tintFor(puzzle)} 7% 100%)` }}
             >
-              <span className="absolute top-[18%] text-[clamp(6px,1.4vw,9px)] font-bold tracking-[0.2em] text-black/60">FRAME</span>
+              <span className="absolute top-[18%] text-[clamp(6px,1.4vw,9px)] font-bold tracking-[0.12em] text-black/60">GROOVLE</span>
               <span className="absolute bottom-[20%] h-px w-[40%] bg-black/30" />
             </div>
           </motion.div>

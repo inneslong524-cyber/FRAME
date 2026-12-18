@@ -1,33 +1,30 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { BarChart3, CircleHelp, Flame, Play, Timer, Volume2, VolumeX } from "lucide-react";
+import { BarChart3, CircleHelp, Flame, Volume2, VolumeX } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { AlbumPuzzle } from "@/data/puzzles";
 import { useToday } from "@/hooks/useClock";
 import { useArtwork } from "@/hooks/useArtwork";
 import { useDominantColor } from "@/hooks/useDominantColor";
-import { useTicker } from "@/hooks/useTicker";
+import { useLeaderboard } from "@/hooks/useLeaderboard";
 import { checkGuess, compact } from "@/lib/fuzzy";
 import {
   albumAnswers,
-  crowdTotals,
+  compareTo,
   MAX_STAGES,
   otherNamesFor,
   pointsFor,
-  percentileBeat,
   puzzleNumber,
   puzzlesForDate,
   REVEAL_SCALE,
-  ROUND_MS,
-  ROUND_SECONDS,
   ROUNDS,
   shareText,
   STAGES,
   type Mark,
 } from "@/lib/game";
 import { spring } from "@/lib/motion";
-import { computeStats, load, save, totalTime, type DayRecord, type GuessEntry, type RoundRecord, type SaveData, type Stats } from "@/lib/storage";
+import { computeStats, load, save, type DayRecord, type GuessEntry, type RoundRecord, type SaveData, type Stats } from "@/lib/storage";
 import { AmbientGlow } from "./AmbientGlow";
 import { ApertureMeter } from "./ApertureMeter";
 import { CluePanel } from "./CluePanel";
@@ -63,7 +60,7 @@ function Header({ number, onHelp, onStats }: { number?: number; onHelp: () => vo
   return (
     <header className="flex items-center justify-between">
       <div className="flex items-baseline gap-2">
-        <h1 className="text-[22px] font-semibold tracking-[-0.04em]">FRAME</h1>
+        <h1 className="text-[22px] font-semibold tracking-[-0.04em]">Groovle</h1>
         <span className="hidden text-[13px] text-white/45 sm:inline">Daily Album Cover Challenge</span>
         <AnimatePresence>
           {number !== undefined && (
@@ -134,6 +131,7 @@ export default function FrameApp() {
     }
   }, [today, data]);
 
+  const todaysSet = useMemo(() => (today ? puzzlesForDate(today) : null), [today]);
   const stats = useMemo(() => (data && today ? computeStats(data, today) : null), [data, today]);
 
   const update = useCallback((date: string, record: DayRecord) => {
@@ -147,7 +145,15 @@ export default function FrameApp() {
   return (
     <div className="mx-auto flex min-h-svh w-full max-w-[560px] flex-col gap-5 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] sm:px-6 sm:pt-8 lg:max-w-[1320px] lg:px-10">
       <Header number={today ? puzzleNumber(today) : undefined} onHelp={() => setSheet("help")} onStats={() => setSheet("stats")} />
-      {today && data && stats ? <Run key={today} date={today} record={data.days[today]} stats={stats} onUpdate={update} /> : <Skeleton />}
+      {today && data && stats ? (
+        todaysSet ? (
+          <Run key={today} date={today} set={todaysSet} record={data.days[today]} stats={stats} onUpdate={update} />
+        ) : (
+          <OutOfCovers />
+        )
+      ) : (
+        <Skeleton />
+      )}
       {stats && <StatsSheet open={sheet === "stats"} onClose={() => setSheet(null)} stats={stats} />}
       <HelpSheet open={sheet === "help"} onClose={() => setSheet(null)} />
     </div>
@@ -160,8 +166,34 @@ function freshDay(set: AlbumPuzzle[]): DayRecord {
   return { puzzleIds: set.map((p) => p.id), rounds: [newRound(set[0])], active: 0, status: "playing", total: 0 };
 }
 
-function Run({ date, record, stats, onUpdate }: { date: string; record?: DayRecord; stats: Stats; onUpdate: (date: string, r: DayRecord) => void }) {
-  const set = useMemo(() => puzzlesForDate(date), [date]);
+/** Shown instead of repeating a cover once every album in puzzles.ts has been used. */
+function OutOfCovers() {
+  return (
+    <section className="glass mx-auto mt-10 w-full max-w-[480px] rounded-[32px] p-8 text-center">
+      <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-white/45">Fresh crates incoming</p>
+      <h2 className="mt-2 text-2xl font-semibold tracking-tight">New covers are on the way</h2>
+      <p className="mt-2 text-[14px] text-white/55">Groovle never repeats an album, and today&apos;s batch hasn&apos;t dropped yet. Check back soon.</p>
+      <div className="mt-5 inline-flex flex-col items-center rounded-full bg-white/[0.06] px-5 py-2 ring-1 ring-white/10">
+        <span className="text-[10px] uppercase tracking-[0.1em] text-white/40">Next check</span>
+        <Countdown className="text-[15px] font-semibold" />
+      </div>
+    </section>
+  );
+}
+
+function Run({
+  date,
+  set,
+  record,
+  stats,
+  onUpdate,
+}: {
+  date: string;
+  set: AlbumPuzzle[];
+  record?: DayRecord;
+  stats: Stats;
+  onUpdate: (date: string, r: DayRecord) => void;
+}) {
   const day: DayRecord =
     record && record.puzzleIds?.length === ROUNDS && record.puzzleIds.every((id, i) => id === set[i].id) ? record : freshDay(set);
 
@@ -182,40 +214,15 @@ function Run({ date, record, stats, onUpdate }: { date: string; record?: DayReco
   const art = useArtwork(puzzle);
   const glow = useDominantColor(puzzle, art.sources[0]);
 
-  // ── 30-second round clock ────────────────────────────────────────────
-  // Wall-clock based (startedAt is saved), so reloading doesn't buy extra time. The clock
-  // is stopped during the reveal and only starts once the next cover has loaded.
-  const startedAt = round.startedAt;
-  const clockRunning = !roundOver && !showSummary && startedAt !== undefined;
-  const now = useTicker(clockRunning);
-  const elapsed = clockRunning ? Math.min(ROUND_MS, Math.max(0, (now ?? startedAt) - startedAt)) : 0;
-  const remaining = clockRunning ? ROUND_MS - elapsed : startedAt === undefined ? ROUND_MS : 0;
-  // Round 1 waits for a Start tap, so the clock never runs while someone reads the rules.
-  const needsStart = !roundOver && !showSummary && startedAt === undefined && day.active === 0 && round.guesses.length === 0;
-
-  const startClock = useCallback(() => {
-    const r = day.rounds[day.active];
-    if (r.status !== "playing" || r.startedAt !== undefined) return;
-    onUpdate(date, { ...day, rounds: day.rounds.map((x, i) => (i === day.active ? { ...x, startedAt: Date.now() } : x)) });
-  }, [day, date, onUpdate]);
-
-  useEffect(() => {
-    if (roundOver || showSummary || startedAt !== undefined || needsStart) return;
-    // short grace period after the cover appears; don't wait forever on a slow artwork lookup
-    const t = setTimeout(startClock, art.pending ? 2500 : 700);
-    return () => clearTimeout(t);
-  }, [roundOver, showSummary, startedAt, needsStart, art.pending, startClock]);
-
-  const lastTick = useRef<number | null>(null);
-  const secsLeft = Math.ceil(remaining / 1000);
-  useEffect(() => {
-    if (!clockRunning || now === null) return;
-    if (secsLeft >= 1 && secsLeft <= 5 && lastTick.current !== secsLeft) sound.timerTick();
-    lastTick.current = secsLeft;
-  }, [clockRunning, now, secsLeft]);
-
-  const crowd = useMemo(() => (showSummary ? crowdTotals(date, set) : null), [showSummary, date, set]);
-  const beat = crowd ? percentileBeat(crowd.sample, day.total) : 0;
+  // Real leaderboard: the finished run is posted once, then today's distribution is read back.
+  const board = useLeaderboard({
+    date,
+    enabled: day.status === "done",
+    stages: day.rounds.map((r) => r.solvedStage),
+    submitted: !!day.submitted,
+    onSubmitted: () => onUpdate(date, { ...day, submitted: true }),
+  });
+  const comparison = useMemo(() => (board.status === "ready" ? compareTo(board.results, day.total) : null), [board, day.total]);
 
   const showToast = (text: string, kind: ToastMsg["kind"]) => {
     setToast({ id: Date.now(), text, kind });
@@ -237,45 +244,18 @@ function Run({ date, record, stats, onUpdate }: { date: string; record?: DayReco
     onUpdate(date, { ...day, rounds, total, status: finished ? "done" : "playing" });
   };
 
-  const clockTime = () => {
-    const t = Date.now();
-    const start = round.startedAt ?? t; // a guess before tapping Start counts from now
-    return { startedAt: start, timeMs: Math.min(ROUND_MS, t - start) };
-  };
-
   const commitRound = (mark: Mark, entry: GuessEntry) => {
     const marks = [...round.marks, mark];
     const guesses = [...round.guesses, entry];
-    const clock = clockTime();
-    let next: RoundRecord = { ...round, marks, guesses, startedAt: clock.startedAt };
+    let next: RoundRecord = { ...round, marks, guesses };
     if (mark === "hit") {
       const s = round.marks.length;
-      next = { ...next, status: "won", score: pointsFor(s), solvedStage: s, matchedBy: "album", timeMs: clock.timeMs };
+      next = { ...next, status: "won", score: pointsFor(s), solvedStage: s, matchedBy: "album" };
     } else if (marks.length >= MAX_STAGES) {
-      next = { ...next, status: "lost", score: 0, solvedStage: null, timeMs: clock.timeMs };
+      next = { ...next, status: "lost", score: 0, solvedStage: null };
     }
     finishRound(next);
   };
-
-  // Out of time: the round ends with 0 points and the full cover is revealed.
-  const timeUp = remaining <= 0 && clockRunning;
-  useEffect(() => {
-    if (!timeUp) return;
-    sound.wrong();
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- the clock is an external timer; hitting zero ends the round
-    finishRound({
-      ...round,
-      guesses: [...round.guesses, { text: "", result: "timeout" }],
-      status: "lost",
-      score: 0,
-      solvedStage: null,
-      timeMs: ROUND_MS,
-      timedOut: true,
-    });
-    showToast("Time's up!", "close");
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- fire once when the clock hits zero
-  }, [timeUp]);
-
 
   const onGuess = (title: string, typed: string) => {
     if (roundOver) return;
@@ -313,7 +293,7 @@ function Run({ date, record, stats, onUpdate }: { date: string; record?: DayReco
   }, [day, date, onUpdate, set]);
 
   const onShare = async () => {
-    const text = shareText({ dateKey: date, rounds: day.rounds, total: day.total, beat, timeMs: totalTime(day.rounds) });
+    const text = shareText({ dateKey: date, rounds: day.rounds, total: day.total, place: comparison });
     try {
       await navigator.clipboard.writeText(text);
     } catch {
@@ -363,7 +343,7 @@ function Run({ date, record, stats, onUpdate }: { date: string; record?: DayReco
         <AnimatePresence mode="wait" initial={false}>
           {showSummary ? (
             <motion.div key="summary" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={spring}>
-              <Summary set={set} rounds={day.rounds} total={day.total} buckets={crowd!.buckets} beat={beat} onShare={onShare} />
+              <Summary set={set} rounds={day.rounds} total={day.total} board={board} comparison={comparison} onShare={onShare} />
             </motion.div>
           ) : (
             <motion.div key={`round-${day.active}`} className="flex flex-1 flex-col gap-4" exit={{ opacity: 0, scale: 0.97, filter: "blur(10px)" }} transition={spring}>
@@ -372,12 +352,11 @@ function Run({ date, record, stats, onUpdate }: { date: string; record?: DayReco
                 marks={round.marks}
                 finished={roundOver}
                 score={round.score}
-                clock={{ remaining, running: clockRunning, timeMs: round.timeMs, timedOut: round.timedOut }}
               />
               <div className="relative">
                 <motion.div
                   initial={{ opacity: 0, scale: 1.04, filter: "blur(12px)" }}
-                  animate={{ opacity: 1, scale: 1, filter: needsStart ? "blur(26px)" : "blur(0px)" }}
+                  animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
                   transition={spring}
                 >
                   <Lens
@@ -389,34 +368,6 @@ function Run({ date, record, stats, onUpdate }: { date: string; record?: DayReco
                     celebration={celebration?.round === day.active ? celebration : null}
                   />
                 </motion.div>
-                <AnimatePresence>
-                  {needsStart && (
-                    <motion.div
-                      key="start"
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={{ opacity: 0, scale: 0.94 }}
-                      transition={spring}
-                      className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 text-center"
-                    >
-                      <motion.button
-                        whileTap={{ scale: 0.94 }}
-                        whileHover={{ scale: 1.04 }}
-                        transition={spring}
-                        onClick={startClock}
-                        autoFocus
-                        className="flex h-14 items-center gap-2 rounded-full bg-white px-8 text-[15px] font-semibold text-black shadow-[0_12px_40px_-10px_rgba(255,255,255,0.5)]"
-                      >
-                        <Play className="size-4 fill-black" />
-                        Start
-                      </motion.button>
-                      <p className="flex items-center gap-1.5 text-[13px] font-medium text-white/80 [text-shadow:0_1px_8px_rgba(0,0,0,0.6)]">
-                        <Timer className="size-3.5" />
-                        {ROUND_SECONDS} seconds per cover · 5 rounds, easy to hard
-                      </p>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
               </div>
 
               <AnimatePresence mode="popLayout" initial={false}>
